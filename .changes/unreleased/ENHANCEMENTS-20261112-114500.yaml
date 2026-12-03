@@ -1,0 +1,5 @@
+kind: ENHANCEMENTS
+body: 'tftypes: Improved performance of `tftypes.Value.Equal()` on large sets, and of attribute path lookups that match one of their elements'
+time: 2026-11-12T11:45:00.000000-07:00
+custom:
+    Issue: "675"
