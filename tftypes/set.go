@@ -97,10 +97,16 @@ func valueFromSet(typ Type, in interface{}) (Value, error) {
 				return Value{}, fmt.Errorf("sets must only contain one type of element, saw %s and %s", elType, v.Type())
 			}
 		}
-		return Value{
+		val := Value{
 			typ:   Set{ElementType: typ},
 			value: value,
-		}, nil
+		}
+
+		if len(value) >= setElementIndexMinLen {
+			val.setIndex = &setElementIndex{}
+		}
+
+		return val, nil
 	default:
 		return Value{}, fmt.Errorf("tftypes.NewValue can't use %T as a tftypes.Set; expected types are: %s", in, formattedSupportedGoTypes(Set{}))
 	}
