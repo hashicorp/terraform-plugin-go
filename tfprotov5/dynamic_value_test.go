@@ -43,6 +43,29 @@ func TestDynamicValueIsNull(t *testing.T) {
 			),
 			expected: true,
 		},
+		"empty-msgpack": {
+			dynamicValue:  tfprotov5.DynamicValue{MsgPack: []byte{}},
+			expected:      false,
+			expectedError: fmt.Errorf("unable to read DynamicValue MsgPack code: EOF"),
+		},
+		"unknown": {
+			dynamicValue: testNewDynamicValueMust(t,
+				tftypes.Object{
+					AttributeTypes: map[string]tftypes.Type{
+						"test_string_attribute": tftypes.String,
+					},
+				},
+				tftypes.NewValue(
+					tftypes.Object{
+						AttributeTypes: map[string]tftypes.Type{
+							"test_string_attribute": tftypes.String,
+						},
+					},
+					tftypes.UnknownValue,
+				),
+			),
+			expected: false,
+		},
 		"known": {
 			dynamicValue: testNewDynamicValueMust(t,
 				tftypes.Object{
