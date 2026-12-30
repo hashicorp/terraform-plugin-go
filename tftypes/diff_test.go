@@ -11,11 +11,6 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-//go:fix inline
-func valuePointer(val Value) *Value {
-	return new(val)
-}
-
 func TestValueDiffEqual(t *testing.T) {
 	t.Parallel()
 	type testCase struct {
