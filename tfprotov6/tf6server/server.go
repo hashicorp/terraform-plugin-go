@@ -413,8 +413,9 @@ type server struct {
 	downstream tfprotov6.ProviderServer
 	tfplugin6.UnimplementedProviderServer
 
-	stopMu sync.Mutex
-	stopCh chan struct{}
+	stopMu     sync.Mutex
+	stopCtx    context.Context
+	stopCancel context.CancelFunc
 
 	tflogSDKOpts tfsdklog.Options
 	tflogOpts    tflog.Options
@@ -430,27 +431,25 @@ type server struct {
 	protocolVersion string
 }
 
-func mergeStop(ctx context.Context, cancel context.CancelFunc, stopCh chan struct{}) {
-	select {
-	case <-ctx.Done():
-		return
-	case <-stopCh:
-		cancel()
-	}
-}
-
-// stoppableContext returns a context that wraps `ctx` but will be canceled
-// when the server's stopCh is closed.
+// stoppableContext returns a context that wraps `ctx` and will be canceled
+// when the server's stop method is called, along with a cleanup function that
+// must be deferred by the caller to release resources and unregister from the
+// stop context.
 //
 // This is used to cancel all in-flight contexts when the Stop method of the
 // server is called.
-func (s *server) stoppableContext(ctx context.Context) context.Context {
+func (s *server) stoppableContext(ctx context.Context) (context.Context, func()) {
 	s.stopMu.Lock()
-	defer s.stopMu.Unlock()
+	stopCtx := s.stopCtx
+	s.stopMu.Unlock()
 
 	stoppable, cancel := context.WithCancel(ctx)
-	go mergeStop(stoppable, cancel, s.stopCh)
-	return stoppable
+	unregister := context.AfterFunc(stopCtx, cancel)
+
+	return stoppable, func() {
+		unregister()
+		cancel()
+	}
 }
 
 // loggingContext returns a context that wraps `ctx` and has
@@ -497,9 +496,12 @@ func New(name string, serve tfprotov6.ProviderServer, opts ...ServeOpt) tfplugin
 	if envVar != "" {
 		options = append(options, tfsdklog.WithLogName(envVar), tflog.WithLevelFromEnv(logging.EnvTfLogProvider, envVar))
 	}
+	stopCtx, stopCancel := context.WithCancel(context.Background())
+
 	return &server{
 		downstream:      serve,
-		stopCh:          make(chan struct{}),
+		stopCtx:         stopCtx,
+		stopCancel:      stopCancel,
 		tflogOpts:       options,
 		tflogSDKOpts:    sdkOptions,
 		name:            name,
@@ -514,7 +516,8 @@ func (s *server) GetMetadata(ctx context.Context, protoReq *tfplugin6.GetMetadat
 	rpc := "GetMetadata"
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -541,7 +544,8 @@ func (s *server) GetProviderSchema(ctx context.Context, protoReq *tfplugin6.GetP
 	rpc := "GetProviderSchema"
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -568,7 +572,8 @@ func (s *server) GetResourceIdentitySchemas(ctx context.Context, protoReq *tfplu
 	rpc := "GetResourceIdentitySchemas"
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -594,7 +599,8 @@ func (s *server) ConfigureProvider(ctx context.Context, protoReq *tfplugin6.Conf
 	rpc := "ConfigureProvider"
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -646,8 +652,8 @@ func (s *server) ValidateProviderConfig(ctx context.Context, protoReq *tfplugin6
 	return protoResp, nil
 }
 
-// stop closes the stopCh associated with the server and replaces it with a new
-// one.
+// stop cancels the stopCtx associated with the server and replaces it with a
+// new one.
 //
 // This causes all in-flight requests for the server to have their contexts
 // canceled.
@@ -655,15 +661,16 @@ func (s *server) stop() {
 	s.stopMu.Lock()
 	defer s.stopMu.Unlock()
 
-	close(s.stopCh)
-	s.stopCh = make(chan struct{})
+	s.stopCancel()
+	s.stopCtx, s.stopCancel = context.WithCancel(context.Background())
 }
 
 func (s *server) StopProvider(ctx context.Context, protoReq *tfplugin6.StopProvider_Request) (*tfplugin6.StopProvider_Response, error) {
 	rpc := "StopProvider"
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -693,7 +700,8 @@ func (s *server) ValidateDataResourceConfig(ctx context.Context, protoReq *tfplu
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.DataSourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -722,7 +730,8 @@ func (s *server) ReadDataSource(ctx context.Context, protoReq *tfplugin6.ReadDat
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.DataSourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -760,7 +769,8 @@ func (s *server) ValidateResourceConfig(ctx context.Context, protoReq *tfplugin6
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -790,7 +800,8 @@ func (s *server) UpgradeResourceState(ctx context.Context, protoReq *tfplugin6.U
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -818,7 +829,8 @@ func (s *server) UpgradeResourceIdentity(ctx context.Context, protoReq *tfplugin
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -848,7 +860,8 @@ func (s *server) ReadResource(ctx context.Context, protoReq *tfplugin6.ReadResou
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -887,7 +900,8 @@ func (s *server) PlanResourceChange(ctx context.Context, protoReq *tfplugin6.Pla
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -928,7 +942,8 @@ func (s *server) ApplyResourceChange(ctx context.Context, protoReq *tfplugin6.Ap
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -963,7 +978,8 @@ func (s *server) ImportResourceState(ctx context.Context, protoReq *tfplugin6.Im
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1002,7 +1018,8 @@ func (s *server) MoveResourceState(ctx context.Context, protoReq *tfplugin6.Move
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TargetTypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1030,7 +1047,8 @@ func (s *server) CallFunction(ctx context.Context, protoReq *tfplugin6.CallFunct
 	rpc := "CallFunction"
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1061,7 +1079,8 @@ func (s *server) GetFunctions(ctx context.Context, protoReq *tfplugin6.GetFuncti
 	rpc := "GetFunctions"
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1088,7 +1107,8 @@ func (s *server) ValidateEphemeralResourceConfig(ctx context.Context, protoReq *
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.EphemeralResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1116,7 +1136,8 @@ func (s *server) OpenEphemeralResource(ctx context.Context, protoReq *tfplugin6.
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.EphemeralResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1151,7 +1172,8 @@ func (s *server) RenewEphemeralResource(ctx context.Context, protoReq *tfplugin6
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.EphemeralResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1177,7 +1199,8 @@ func (s *server) CloseEphemeralResource(ctx context.Context, protoReq *tfplugin6
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.EphemeralResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1203,7 +1226,8 @@ func (s *server) ValidateListResourceConfig(ctx context.Context, protoReq *tfplu
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1257,7 +1281,8 @@ func (s *server) ListResource(protoReq *tfplugin6.ListResource_Request, protoStr
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ListResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1305,7 +1330,8 @@ func (s *server) ValidateActionConfig(ctx context.Context, protoReq *tfplugin6.V
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ActionContext(ctx, protoReq.ActionType)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1355,7 +1381,8 @@ func (s *server) PlanAction(ctx context.Context, protoReq *tfplugin6.PlanAction_
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ActionContext(ctx, protoReq.ActionType)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1415,7 +1442,8 @@ func (s *server) InvokeAction(protoReq *tfplugin6.InvokeAction_Request, protoStr
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ActionContext(ctx, protoReq.ActionType)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1489,7 +1517,8 @@ func (s *server) ValidateStateStoreConfig(ctx context.Context, protoReq *tfplugi
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.StateStoreContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1541,7 +1570,8 @@ func (s *server) ConfigureStateStore(ctx context.Context, protoReq *tfplugin6.Co
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.StateStoreContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1597,7 +1627,8 @@ func (s *server) ReadStateBytes(protoReq *tfplugin6.ReadStateBytes_Request, prot
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.StateStoreContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1647,7 +1678,8 @@ func (s *server) WriteStateBytes(srv grpc.ClientStreamingServer[tfplugin6.WriteS
 	ctx := srv.Context()
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	// MAINTAINER NOTE: Typically, we would modify the logger to include the state store type being written to, however since Terraform
 	// core is streaming data to this RPC, we only receive the type name on the first chunk (after we already sent the context downstream).
 	//
@@ -1723,7 +1755,8 @@ func (s *server) GetStates(ctx context.Context, protoReq *tfplugin6.GetStates_Re
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.StateStoreContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1774,7 +1807,8 @@ func (s *server) DeleteState(ctx context.Context, protoReq *tfplugin6.DeleteStat
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.StateStoreContext(ctx, protoReq.TypeName)
 
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1825,7 +1859,8 @@ func (s *server) LockState(ctx context.Context, protoReq *tfplugin6.LockState_Re
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.StateStoreContext(ctx, protoReq.TypeName)
 
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1876,7 +1911,8 @@ func (s *server) UnlockState(ctx context.Context, protoReq *tfplugin6.UnlockStat
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.StateStoreContext(ctx, protoReq.TypeName)
 
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
@@ -1926,7 +1962,8 @@ func (s *server) GenerateResourceConfig(ctx context.Context, protoReq *tfplugin6
 	ctx = s.loggingContext(ctx)
 	ctx = logging.RpcContext(ctx, rpc)
 	ctx = logging.ResourceContext(ctx, protoReq.TypeName)
-	ctx = s.stoppableContext(ctx)
+	ctx, cancel := s.stoppableContext(ctx)
+	defer cancel()
 	logging.ProtocolTrace(ctx, "Received request")
 	defer logging.ProtocolTrace(ctx, "Served request")
 
