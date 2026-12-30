@@ -18,7 +18,7 @@ func TestObjectApplyTerraform5AttributePathStep(t *testing.T) {
 	testCases := map[string]struct {
 		object        Object
 		step          AttributePathStep
-		expectedType  interface{}
+		expectedType  any
 		expectedError error
 	}{
 		"AttributeName-no-AttributeTypes": {

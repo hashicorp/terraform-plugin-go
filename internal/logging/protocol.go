@@ -15,17 +15,17 @@ const (
 )
 
 // ProtocolError emits a protocol subsystem log at ERROR level.
-func ProtocolError(ctx context.Context, msg string, additionalFields ...map[string]interface{}) {
+func ProtocolError(ctx context.Context, msg string, additionalFields ...map[string]any) {
 	tfsdklog.SubsystemError(ctx, SubsystemProto, msg, additionalFields...)
 }
 
 // ProtocolWarn emits a protocol subsystem log at WARN level.
-func ProtocolWarn(ctx context.Context, msg string, additionalFields ...map[string]interface{}) {
+func ProtocolWarn(ctx context.Context, msg string, additionalFields ...map[string]any) {
 	tfsdklog.SubsystemWarn(ctx, SubsystemProto, msg, additionalFields...)
 }
 
 // ProtocolTrace emits a protocol subsystem log at TRACE level.
-func ProtocolTrace(ctx context.Context, msg string, additionalFields ...map[string]interface{}) {
+func ProtocolTrace(ctx context.Context, msg string, additionalFields ...map[string]any) {
 	tfsdklog.SubsystemTrace(ctx, SubsystemProto, msg, additionalFields...)
 }
 

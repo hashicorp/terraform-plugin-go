@@ -22,11 +22,11 @@ func TestValidateResourceTypeConfigClientCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.ValidateResourceTypeConfigClientCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "No announced client capabilities",
@@ -36,7 +36,7 @@ func TestValidateResourceTypeConfigClientCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.ValidateResourceTypeConfigClientCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Announced client capabilities",
@@ -49,7 +49,7 @@ func TestValidateResourceTypeConfigClientCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ValidateResourceTypeConfigClientCapabilities{
 				WriteOnlyAttributesAllowed: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Announced client capabilities",
@@ -89,11 +89,11 @@ func TestConfigureProviderClientCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.ConfigureProviderClientCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "No announced client capabilities",
@@ -103,7 +103,7 @@ func TestConfigureProviderClientCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.ConfigureProviderClientCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -116,7 +116,7 @@ func TestConfigureProviderClientCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ConfigureProviderClientCapabilities{
 				DeferralAllowed: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -156,11 +156,11 @@ func TestReadDataSourceClientCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.ReadDataSourceClientCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "No announced client capabilities",
@@ -170,7 +170,7 @@ func TestReadDataSourceClientCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.ReadDataSourceClientCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -183,7 +183,7 @@ func TestReadDataSourceClientCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ReadDataSourceClientCapabilities{
 				DeferralAllowed: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -223,11 +223,11 @@ func TestReadResourceClientCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.ReadResourceClientCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "No announced client capabilities",
@@ -237,7 +237,7 @@ func TestReadResourceClientCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.ReadResourceClientCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -250,7 +250,7 @@ func TestReadResourceClientCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ReadResourceClientCapabilities{
 				DeferralAllowed: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -290,11 +290,11 @@ func TestPlanResourceChangeClientCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.PlanResourceChangeClientCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "No announced client capabilities",
@@ -304,7 +304,7 @@ func TestPlanResourceChangeClientCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.PlanResourceChangeClientCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -317,7 +317,7 @@ func TestPlanResourceChangeClientCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.PlanResourceChangeClientCapabilities{
 				DeferralAllowed: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -357,11 +357,11 @@ func TestImportResourceStateClientCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.ImportResourceStateClientCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "No announced client capabilities",
@@ -371,7 +371,7 @@ func TestImportResourceStateClientCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.ImportResourceStateClientCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -384,7 +384,7 @@ func TestImportResourceStateClientCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ImportResourceStateClientCapabilities{
 				DeferralAllowed: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -424,11 +424,11 @@ func TestOpenEphemeralResourceClientCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.OpenEphemeralResourceClientCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "No announced client capabilities",
@@ -438,7 +438,7 @@ func TestOpenEphemeralResourceClientCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.OpenEphemeralResourceClientCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -451,7 +451,7 @@ func TestOpenEphemeralResourceClientCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.OpenEphemeralResourceClientCapabilities{
 				DeferralAllowed: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -491,11 +491,11 @@ func TestPlanActionClientCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.PlanActionClientCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "No announced client capabilities",
@@ -505,7 +505,7 @@ func TestPlanActionClientCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.PlanActionClientCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",
@@ -518,7 +518,7 @@ func TestPlanActionClientCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.PlanActionClientCapabilities{
 				DeferralAllowed: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                                "trace",
 					"@message":                              "Announced client capabilities",

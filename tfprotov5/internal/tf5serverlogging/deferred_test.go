@@ -21,7 +21,7 @@ func TestDeferred(t *testing.T) {
 
 	testCases := map[string]struct {
 		deferred *tfprotov5.Deferred
-		expected []map[string]interface{}
+		expected []map[string]any
 	}{
 		"nil": {
 			deferred: nil,
@@ -29,7 +29,7 @@ func TestDeferred(t *testing.T) {
 		},
 		"empty": {
 			deferred: &tfprotov5.Deferred{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":             "trace",
 					"@message":           "Received downstream deferred response",
@@ -42,7 +42,7 @@ func TestDeferred(t *testing.T) {
 			deferred: &tfprotov5.Deferred{
 				Reason: tfprotov5.DeferredReasonProviderConfigUnknown,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":             "trace",
 					"@message":           "Received downstream deferred response",

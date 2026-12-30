@@ -28,7 +28,7 @@ type ValueConverter interface {
 // interface should return one of the builtin Value representations that should
 // be used for that Value.
 type ValueCreator interface {
-	ToTerraform5Value() (interface{}, error)
+	ToTerraform5Value() (any, error)
 }
 
 // Value is a piece of data from Terraform or being returned to Terraform. It
@@ -43,7 +43,7 @@ type ValueCreator interface {
 // can then be manipulated.
 type Value struct {
 	typ   Type
-	value interface{}
+	value any
 }
 
 func (val Value) String() string {
@@ -130,7 +130,7 @@ func (val Value) String() string {
 // AttributePath. If the AttributePathStep can't be applied to the Value,
 // either because it is the wrong type or because no Value exists at that
 // AttributePathStep, an ErrInvalidStep error will be returned.
-func (val Value) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (val Value) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	if !val.IsKnown() || val.IsNull() {
 		return nil, ErrInvalidStep
 	}
@@ -272,7 +272,7 @@ func (val Value) Copy() Value {
 //   - Bool: bool, *bool
 //   - Map and Object: map[string]Value
 //   - Tuple, List, and Set: []Value
-func NewValue(t Type, val interface{}) Value {
+func NewValue(t Type, val any) Value {
 	v, err := newValue(t, val)
 	if err != nil {
 		panic(err)
@@ -283,12 +283,12 @@ func NewValue(t Type, val interface{}) Value {
 // ValidateValue checks that the Go type passed as `val` can be used as a value
 // for the Type passed as `t`. A nil error response indicates that the value is
 // valid for the type.
-func ValidateValue(t Type, val interface{}) error {
+func ValidateValue(t Type, val any) error {
 	_, err := newValue(t, val)
 	return err
 }
 
-func newValue(t Type, val interface{}) (Value, error) {
+func newValue(t Type, val any) (Value, error) {
 	if val == nil || val == UnknownValue {
 		return Value{
 			typ:   t,
@@ -407,7 +407,7 @@ func newValue(t Type, val interface{}) (Value, error) {
 // If `val` is unknown, an error will be returned, as unknown values can't be
 // represented in Go's type system. Providers should check Value.IsKnown before
 // calling Value.As.
-func (val Value) As(dst interface{}) error {
+func (val Value) As(dst any) error {
 	unmarshaler, ok := dst.(ValueConverter)
 	if ok {
 		return unmarshaler.FromTerraform5Value(val)
@@ -632,6 +632,6 @@ func (val Value) MarshalMsgPack(t Type) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func unexpectedValueTypeError(p *AttributePath, expected, got interface{}, typ Type) error {
+func unexpectedValueTypeError(p *AttributePath, expected, got any, typ Type) error {
 	return p.NewErrorf("unexpected value type %T, %s values must be of type %T", got, typ, expected)
 }

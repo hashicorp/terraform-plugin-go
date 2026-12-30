@@ -52,7 +52,7 @@ type Object struct {
 // returning the Type found at that AttributePath within the Object. If the
 // AttributePathStep cannot be applied to the Object, an ErrInvalidStep error
 // will be returned.
-func (o Object) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (o Object) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	switch s := step.(type) {
 	case AttributeName:
 		if len(o.AttributeTypes) == 0 {
@@ -191,7 +191,7 @@ func (o Object) supportedGoTypes() []string {
 	return []string{"map[string]tftypes.Value"}
 }
 
-func valueFromObject(types map[string]Type, optionalAttrs map[string]struct{}, in interface{}) (Value, error) {
+func valueFromObject(types map[string]Type, optionalAttrs map[string]struct{}, in any) (Value, error) {
 	switch value := in.(type) {
 	case map[string]Value:
 		// types should only be null if the "Object" is actually a

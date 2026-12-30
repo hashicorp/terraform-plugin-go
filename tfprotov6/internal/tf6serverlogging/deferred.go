@@ -16,7 +16,7 @@ func Deferred(ctx context.Context, deferred *tfprotov6.Deferred) {
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyDeferredReason: deferred.Reason.String(),
 	}
 

@@ -54,7 +54,7 @@ func (b *attributePathBuilder) path() *AttributePath {
 	return NewAttributePathWithSteps(steps)
 }
 
-func (b *attributePathBuilder) newErrorf(format string, args ...interface{}) error {
+func (b *attributePathBuilder) newErrorf(format string, args ...any) error {
 	return b.path().NewErrorf(format, args...)
 }
 
@@ -193,7 +193,7 @@ func msgpackUnmarshalList(dec *msgpack.Decoder, typ Type, path *attributePathBui
 	}
 
 	vals := make([]Value, 0, min(length, maxInitialMsgPackAlloc))
-	for i := 0; i < length; i++ {
+	for i := range length {
 		path.push(ElementKeyInt(i))
 		val, err := msgpackUnmarshal(dec, typ, path)
 		path.pop()
@@ -234,7 +234,7 @@ func msgpackUnmarshalSet(dec *msgpack.Decoder, typ Type, path *attributePathBuil
 	}
 
 	vals := make([]Value, 0, min(length, maxInitialMsgPackAlloc))
-	for i := 0; i < length; i++ {
+	for i := range length {
 		path.push(ElementKeyInt(i))
 		val, err := msgpackUnmarshal(dec, typ, path)
 		path.pop()
@@ -272,7 +272,7 @@ func msgpackUnmarshalMap(dec *msgpack.Decoder, typ Type, path *attributePathBuil
 	}
 
 	vals := make(map[string]Value, min(length, maxInitialMsgPackAlloc))
-	for i := 0; i < length; i++ {
+	for range length {
 		key, err := dec.DecodeString()
 		if err != nil {
 			return Value{}, path.newErrorf("error decoding map key: %w", err)
@@ -307,7 +307,7 @@ func msgpackUnmarshalTuple(dec *msgpack.Decoder, types []Type, path *attributePa
 	}
 
 	vals := make([]Value, 0, length)
-	for i := 0; i < length; i++ {
+	for i := range length {
 		path.push(ElementKeyInt(i))
 		typ := types[i]
 		val, err := msgpackUnmarshal(dec, typ, path)
@@ -339,7 +339,7 @@ func msgpackUnmarshalObject(dec *msgpack.Decoder, types map[string]Type, path *a
 	}
 
 	vals := make(map[string]Value, length)
-	for i := 0; i < length; i++ {
+	for range length {
 		key, err := dec.DecodeString()
 		if err != nil {
 			return Value{}, path.newErrorf("error decoding object key: %w", err)

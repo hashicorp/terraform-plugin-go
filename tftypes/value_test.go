@@ -19,8 +19,8 @@ func TestValueAs(t *testing.T) {
 	t.Parallel()
 	type testCase struct {
 		in       Value
-		as       interface{}
-		expected interface{}
+		as       any
+		expected any
 	}
 
 	strPointer := func(in string) *string {
@@ -1411,7 +1411,7 @@ func TestValueApplyTerraform5AttributePathStep(t *testing.T) {
 	type testCase struct {
 		val  Value
 		step AttributePathStep
-		res  interface{}
+		res  any
 		err  error
 	}
 	tests := map[string]testCase{

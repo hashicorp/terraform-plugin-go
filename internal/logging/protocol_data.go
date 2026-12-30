@@ -34,7 +34,7 @@ var protocolDataSkippedLog sync.Once
 // The directory must exist and be writable, prior to invoking this function.
 //
 // File names are in the format: {TIME}_{RPC}_{MESSAGE}_{FIELD}.{EXT}
-func ProtocolData(ctx context.Context, dataDir string, rpc string, message string, field string, data interface{}) {
+func ProtocolData(ctx context.Context, dataDir string, rpc string, message string, field string, data any) {
 	if dataDir == "" {
 		// Write a log, only once, that explains how to enable this functionality.
 		protocolDataSkippedLog.Do(func() {

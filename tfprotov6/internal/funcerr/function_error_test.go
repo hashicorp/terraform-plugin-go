@@ -33,7 +33,7 @@ func TestFunctionErrorHasError(t *testing.T) {
 		},
 		"argument": {
 			functionError: &funcerr.FunctionError{
-				FunctionArgument: pointer(int64(0)),
+				FunctionArgument: new(int64(0)),
 			},
 			expected: true,
 		},
@@ -45,7 +45,7 @@ func TestFunctionErrorHasError(t *testing.T) {
 		},
 		"argument-and-message": {
 			functionError: &funcerr.FunctionError{
-				FunctionArgument: pointer(int64(0)),
+				FunctionArgument: new(int64(0)),
 				Text:             "test function error",
 			},
 			expected: true,
@@ -70,7 +70,7 @@ func TestFunctionErrorLog(t *testing.T) {
 
 	testCases := map[string]struct {
 		functionError *funcerr.FunctionError
-		expected      []map[string]interface{}
+		expected      []map[string]any
 	}{
 		"nil": {
 			functionError: nil,
@@ -82,9 +82,9 @@ func TestFunctionErrorLog(t *testing.T) {
 		},
 		"argument": {
 			functionError: &funcerr.FunctionError{
-				FunctionArgument: pointer(int64(0)),
+				FunctionArgument: new(int64(0)),
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                  "error",
 					"@message":                "Response contains function error",
@@ -97,7 +97,7 @@ func TestFunctionErrorLog(t *testing.T) {
 			functionError: &funcerr.FunctionError{
 				Text: "test function error",
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":              "error",
 					"@message":            "Response contains function error",
@@ -108,10 +108,10 @@ func TestFunctionErrorLog(t *testing.T) {
 		},
 		"argument-and-message": {
 			functionError: &funcerr.FunctionError{
-				FunctionArgument: pointer(int64(0)),
+				FunctionArgument: new(int64(0)),
 				Text:             "test function error",
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                  "error",
 					"@message":                "Response contains function error",

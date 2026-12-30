@@ -24,7 +24,7 @@ type Map struct {
 // returning the Type found at that AttributePath within the Map. If the
 // AttributePathStep cannot be applied to the Map, an ErrInvalidStep error
 // will be returned.
-func (m Map) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (m Map) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	switch step.(type) {
 	case ElementKeyString:
 		return m.ElementType, nil
@@ -101,7 +101,7 @@ func (m Map) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func valueFromMap(typ Type, in interface{}) (Value, error) {
+func valueFromMap(typ Type, in any) (Value, error) {
 	switch value := in.(type) {
 	case map[string]Value:
 		keys := make([]string, 0, len(value))

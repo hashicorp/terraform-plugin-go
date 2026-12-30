@@ -26,7 +26,7 @@ type Tuple struct {
 // returning the Type found at that AttributePath within the Tuple. If the
 // AttributePathStep cannot be applied to the Tuple, an ErrInvalidStep error
 // will be returned.
-func (tu Tuple) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (tu Tuple) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	switch s := step.(type) {
 	case ElementKeyInt:
 		if int64(s) < 0 || int64(s) >= int64(len(tu.ElementTypes)) {
@@ -116,7 +116,7 @@ func (tu Tuple) supportedGoTypes() []string {
 	return []string{"[]tftypes.Value"}
 }
 
-func valueFromTuple(types []Type, in interface{}) (Value, error) {
+func valueFromTuple(types []Type, in any) (Value, error) {
 	switch value := in.(type) {
 	case []Value:
 		// types should only be null if the "Tuple" is actually a

@@ -12,7 +12,7 @@ import (
 
 // ServerCapabilities generates a TRACE "Announced server capabilities" log.
 func ServerCapabilities(ctx context.Context, capabilities *tfprotov6.ServerCapabilities) {
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyServerCapabilityGetProviderSchemaOptional: false,
 		logging.KeyServerCapabilityMoveResourceState:         false,
 		logging.KeyServerCapabilityPlanDestroy:               false,
@@ -32,11 +32,11 @@ func ServerCapabilities(ctx context.Context, capabilities *tfprotov6.ServerCapab
 // StateStoreServerCapabilities generates a TRACE "Announced server capabilities" log.
 func StateStoreServerCapabilities(ctx context.Context, capabilities *tfprotov6.StateStoreServerCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced server capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced server capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyServerCapabilityChunkSize: formatByteSizeToMB(capabilities.ChunkSize), // convert to megabytes for a nicer log message
 	}
 

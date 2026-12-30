@@ -42,7 +42,7 @@ type primitive struct {
 
 // ApplyTerraform5AttributePathStep always returns an ErrInvalidStep error
 // as it is invalid to step into a primitive.
-func (p primitive) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (p primitive) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	return nil, ErrInvalidStep
 }
 
@@ -128,7 +128,7 @@ func (p primitive) supportedGoTypes() []string {
 	panic(fmt.Sprintf("unknown primitive type %q", p.name))
 }
 
-func valueFromString(in interface{}) (Value, error) {
+func valueFromString(in any) (Value, error) {
 	switch value := in.(type) {
 	case *string:
 		if value == nil {
@@ -151,7 +151,7 @@ func valueFromString(in interface{}) (Value, error) {
 	}
 }
 
-func valueFromBool(in interface{}) (Value, error) {
+func valueFromBool(in any) (Value, error) {
 	switch value := in.(type) {
 	case *bool:
 		if value == nil {
@@ -174,7 +174,7 @@ func valueFromBool(in interface{}) (Value, error) {
 	}
 }
 
-func valueFromNumber(in interface{}) (Value, error) {
+func valueFromNumber(in any) (Value, error) {
 	switch value := in.(type) {
 	case *big.Float:
 		if value == nil {
@@ -368,7 +368,7 @@ func valueFromNumber(in interface{}) (Value, error) {
 	}
 }
 
-func valueFromDynamicPseudoType(val interface{}) (Value, error) {
+func valueFromDynamicPseudoType(val any) (Value, error) {
 	switch val := val.(type) {
 	case string, *string:
 		v, err := valueFromString(val)

@@ -16,7 +16,7 @@ func TestListApplyTerraform5AttributePathStep(t *testing.T) {
 	testCases := map[string]struct {
 		list          List
 		step          AttributePathStep
-		expectedType  interface{}
+		expectedType  any
 		expectedError error
 	}{
 		"AttributeName": {

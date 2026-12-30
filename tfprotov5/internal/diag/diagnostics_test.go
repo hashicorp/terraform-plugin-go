@@ -162,7 +162,7 @@ func TestDiagnosticsLog(t *testing.T) {
 
 	testCases := map[string]struct {
 		diagnostics diag.Diagnostics
-		expected    []map[string]interface{}
+		expected    []map[string]any
 	}{
 		"nil": {
 			diagnostics: nil,
@@ -181,7 +181,7 @@ func TestDiagnosticsLog(t *testing.T) {
 					Attribute: tftypes.NewAttributePath().WithAttributeName("test"),
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":               "error",
 					"@message":             "Response contains error diagnostic",
@@ -201,7 +201,7 @@ func TestDiagnosticsLog(t *testing.T) {
 					Detail:   "test error detail 1",
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":              "error",
 					"@message":            "Response contains error diagnostic",
@@ -225,7 +225,7 @@ func TestDiagnosticsLog(t *testing.T) {
 					Detail:   "test error detail 2",
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":              "error",
 					"@message":            "Response contains error diagnostic",
@@ -252,7 +252,7 @@ func TestDiagnosticsLog(t *testing.T) {
 					Detail:   "test invalid detail 1",
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":              "warn",
 					"@message":            "Response contains unknown diagnostic",
@@ -276,7 +276,7 @@ func TestDiagnosticsLog(t *testing.T) {
 					Detail:   "test invalid detail 2",
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":              "warn",
 					"@message":            "Response contains unknown diagnostic",
@@ -303,7 +303,7 @@ func TestDiagnosticsLog(t *testing.T) {
 					Detail:   "test warning detail 1",
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":              "warn",
 					"@message":            "Response contains warning diagnostic",
@@ -327,7 +327,7 @@ func TestDiagnosticsLog(t *testing.T) {
 					Detail:   "test warning detail 2",
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":              "warn",
 					"@message":            "Response contains warning diagnostic",
@@ -379,7 +379,7 @@ func TestDiagnosticsLog(t *testing.T) {
 					Detail:   "test warning detail 2",
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":              "error",
 					"@message":            "Response contains error diagnostic",

@@ -139,7 +139,7 @@ func TestTransform(t *testing.T) {
 		expectedErr error
 	}
 
-	newValuePointer := func(typ Type, v interface{}) *Value {
+	newValuePointer := func(typ Type, v any) *Value {
 		val := NewValue(typ, v)
 		return &val
 	}

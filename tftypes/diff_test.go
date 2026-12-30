@@ -11,8 +11,9 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
+//go:fix inline
 func valuePointer(val Value) *Value {
-	return &val
+	return new(val)
 }
 
 func TestValueDiffEqual(t *testing.T) {
@@ -27,64 +28,64 @@ func TestValueDiffEqual(t *testing.T) {
 		"pathDiff": {
 			diff1: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(String, "test")),
-				Value2: valuePointer(NewValue(String, "test 2")),
+				Value1: new(NewValue(String, "test")),
+				Value2: new(NewValue(String, "test 2")),
 			},
 			diff2: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyInt(123),
-				Value1: valuePointer(NewValue(String, "test")),
-				Value2: valuePointer(NewValue(String, "test 2")),
+				Value1: new(NewValue(String, "test")),
+				Value2: new(NewValue(String, "test 2")),
 			},
 			equal: false,
 		},
 		"primitiveVal1Diff": {
 			diff1: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(String, "test")),
-				Value2: valuePointer(NewValue(String, "test 2")),
+				Value1: new(NewValue(String, "test")),
+				Value2: new(NewValue(String, "test 2")),
 			},
 			diff2: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(String, "test 3")),
-				Value2: valuePointer(NewValue(String, "test 2")),
+				Value1: new(NewValue(String, "test 3")),
+				Value2: new(NewValue(String, "test 2")),
 			},
 			equal: false,
 		},
 		"primitiveVal2Diff": {
 			diff1: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(String, "test")),
-				Value2: valuePointer(NewValue(String, "test 2")),
+				Value1: new(NewValue(String, "test")),
+				Value2: new(NewValue(String, "test 2")),
 			},
 			diff2: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(String, "test")),
-				Value2: valuePointer(NewValue(String, "test 3")),
+				Value1: new(NewValue(String, "test")),
+				Value2: new(NewValue(String, "test 3")),
 			},
 			equal: false,
 		},
 		"primitiveTypeDiff": {
 			diff1: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(String, "test")),
-				Value2: valuePointer(NewValue(String, "test 2")),
+				Value1: new(NewValue(String, "test")),
+				Value2: new(NewValue(String, "test 2")),
 			},
 			diff2: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(Number, big.NewFloat(123))),
-				Value2: valuePointer(NewValue(Number, big.NewFloat(1234))),
+				Value1: new(NewValue(Number, big.NewFloat(123))),
+				Value2: new(NewValue(Number, big.NewFloat(1234))),
 			},
 			equal: false,
 		},
 		"complexVal1Diff": {
 			diff1: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
@@ -94,12 +95,12 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "testing"),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
@@ -112,12 +113,12 @@ func TestValueDiffEqual(t *testing.T) {
 		"complexVal2Diff": {
 			diff1: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
@@ -127,12 +128,12 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test 1"),
@@ -145,12 +146,12 @@ func TestValueDiffEqual(t *testing.T) {
 		"complexTypeDiff": {
 			diff1: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "testing"),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "testing"),
@@ -159,12 +160,12 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -177,7 +178,7 @@ func TestValueDiffEqual(t *testing.T) {
 			diff1: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
 				Value1: nil,
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -186,12 +187,12 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -203,7 +204,7 @@ func TestValueDiffEqual(t *testing.T) {
 		"val2NilDiff": {
 			diff1: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, false),
@@ -213,13 +214,13 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, false),
 					NewValue(Bool, true),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -235,13 +236,13 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, false),
 					NewValue(Bool, true),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -252,25 +253,25 @@ func TestValueDiffEqual(t *testing.T) {
 		"primitiveEqual": {
 			diff1: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(String, "test")),
-				Value2: valuePointer(NewValue(String, "test 2")),
+				Value1: new(NewValue(String, "test")),
+				Value2: new(NewValue(String, "test 2")),
 			},
 			diff2: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(String, "test")),
-				Value2: valuePointer(NewValue(String, "test 2")),
+				Value1: new(NewValue(String, "test")),
+				Value2: new(NewValue(String, "test 2")),
 			},
 			equal: true,
 		},
 		"complexEqual": {
 			diff1: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
@@ -280,12 +281,12 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
 				})),
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: String,
 				}, []Value{
 					NewValue(String, "test"),
@@ -299,7 +300,7 @@ func TestValueDiffEqual(t *testing.T) {
 			diff1: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
 				Value1: nil,
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -309,7 +310,7 @@ func TestValueDiffEqual(t *testing.T) {
 			diff2: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
 				Value1: nil,
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -321,7 +322,7 @@ func TestValueDiffEqual(t *testing.T) {
 		"val2NilEqual": {
 			diff1: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, false),
@@ -331,7 +332,7 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, false),
@@ -358,7 +359,7 @@ func TestValueDiffEqual(t *testing.T) {
 			diff1: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
 				Value1: &Value{},
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -368,7 +369,7 @@ func TestValueDiffEqual(t *testing.T) {
 			diff2: ValueDiff{
 				Path:   NewAttributePath().WithElementKeyString("foo"),
 				Value1: &Value{},
-				Value2: valuePointer(NewValue(List{
+				Value2: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, true),
@@ -380,7 +381,7 @@ func TestValueDiffEqual(t *testing.T) {
 		"val2EmptyEqual": {
 			diff1: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, false),
@@ -390,7 +391,7 @@ func TestValueDiffEqual(t *testing.T) {
 			},
 			diff2: ValueDiff{
 				Path: NewAttributePath().WithElementKeyString("foo"),
-				Value1: valuePointer(NewValue(List{
+				Value1: new(NewValue(List{
 					ElementType: Bool,
 				}, []Value{
 					NewValue(Bool, false),
@@ -468,8 +469,8 @@ func TestValueDiffDiff(t *testing.T) {
 			val2: NewValue(String, "bar"),
 			diffs: []ValueDiff{
 				{
-					Value1: valuePointer(NewValue(String, "foo")),
-					Value2: valuePointer(NewValue(String, "bar")),
+					Value1: new(NewValue(String, "foo")),
+					Value2: new(NewValue(String, "bar")),
 				},
 			},
 		},
@@ -500,16 +501,16 @@ func TestValueDiffDiff(t *testing.T) {
 				{
 					Path:   NewAttributePath().WithElementKeyInt(2),
 					Value1: nil,
-					Value2: valuePointer(NewValue(String, "baz")),
+					Value2: new(NewValue(String, "baz")),
 				},
 				{
-					Value1: valuePointer(NewValue(List{
+					Value1: new(NewValue(List{
 						ElementType: String,
 					}, []Value{
 						NewValue(String, "foo"),
 						NewValue(String, "bar"),
 					})),
-					Value2: valuePointer(NewValue(List{
+					Value2: new(NewValue(List{
 						ElementType: String,
 					}, []Value{
 						NewValue(String, "foo"),
@@ -535,14 +536,14 @@ func TestValueDiffDiff(t *testing.T) {
 			}),
 			diffs: []ValueDiff{
 				{
-					Value1: valuePointer(NewValue(List{
+					Value1: new(NewValue(List{
 						ElementType: String,
 					}, []Value{
 						NewValue(String, "foo"),
 						NewValue(String, "bar"),
 						NewValue(String, "baz"),
 					})),
-					Value2: valuePointer(NewValue(List{
+					Value2: new(NewValue(List{
 						ElementType: String,
 					}, []Value{
 						NewValue(String, "foo"),
@@ -551,7 +552,7 @@ func TestValueDiffDiff(t *testing.T) {
 				},
 				{
 					Path:   NewAttributePath().WithElementKeyInt(2),
-					Value1: valuePointer(NewValue(String, "baz")),
+					Value1: new(NewValue(String, "baz")),
 					Value2: nil,
 				},
 			},

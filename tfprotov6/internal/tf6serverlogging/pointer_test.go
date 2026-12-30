@@ -3,6 +3,7 @@
 
 package tf6serverlogging_test
 
+//go:fix inline
 func pointer[T any](value T) *T {
-	return &value
+	return new(value)
 }

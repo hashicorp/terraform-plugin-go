@@ -21,11 +21,11 @@ func TestServerCapabilities(t *testing.T) {
 
 	testCases := map[string]struct {
 		capabilities *tfprotov5.ServerCapabilities
-		expected     []map[string]interface{}
+		expected     []map[string]any
 	}{
 		"nil": {
 			capabilities: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Announced server capabilities",
@@ -39,7 +39,7 @@ func TestServerCapabilities(t *testing.T) {
 		},
 		"empty": {
 			capabilities: &tfprotov5.ServerCapabilities{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Announced server capabilities",
@@ -55,7 +55,7 @@ func TestServerCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ServerCapabilities{
 				GetProviderSchemaOptional: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Announced server capabilities",
@@ -71,7 +71,7 @@ func TestServerCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ServerCapabilities{
 				MoveResourceState: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Announced server capabilities",
@@ -87,7 +87,7 @@ func TestServerCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ServerCapabilities{
 				PlanDestroy: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Announced server capabilities",
@@ -103,7 +103,7 @@ func TestServerCapabilities(t *testing.T) {
 			capabilities: &tfprotov5.ServerCapabilities{
 				GenerateResourceConfig: true,
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Announced server capabilities",
