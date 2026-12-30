@@ -394,6 +394,48 @@ func TestValueFromJSON(t *testing.T) {
 			typ:  DynamicPseudoType,
 			json: `{"value":{"dynamic":true,"static":true},"type":["object",{"dynamic":"bool","static":"bool"}]}`,
 		},
+		"list-of-lists-of-bools": {
+			value: NewValue(List{
+				ElementType: List{ElementType: Bool},
+			}, []Value{
+				NewValue(List{ElementType: Bool}, []Value{NewValue(Bool, true)}),
+				NewValue(List{ElementType: Bool}, []Value{}),
+				NewValue(List{ElementType: Bool}, nil),
+				NewValue(List{ElementType: Bool}, []Value{NewValue(Bool, false)}),
+			}),
+			typ: List{
+				ElementType: List{ElementType: Bool},
+			},
+			json: `[[true],[],null,[false]]`,
+		},
+		"nested-object-with-map-and-tuple": {
+			value: NewValue(Object{
+				AttributeTypes: map[string]Type{
+					"first": Map{ElementType: Tuple{ElementTypes: []Type{String, Bool}}},
+					"second": Set{
+						ElementType: List{ElementType: Number},
+					},
+				},
+			}, map[string]Value{
+				"first": NewValue(Map{ElementType: Tuple{ElementTypes: []Type{String, Bool}}}, map[string]Value{
+					"a": NewValue(Tuple{ElementTypes: []Type{String, Bool}}, []Value{NewValue(String, "x"), NewValue(Bool, true)}),
+					"b": NewValue(Tuple{ElementTypes: []Type{String, Bool}}, nil),
+				}),
+				"second": NewValue(Set{ElementType: List{ElementType: Number}}, []Value{
+					NewValue(List{ElementType: Number}, []Value{NewValue(Number, big.NewFloat(1)), NewValue(Number, big.NewFloat(2))}),
+					NewValue(List{ElementType: Number}, []Value{}),
+				}),
+			}),
+			typ: Object{
+				AttributeTypes: map[string]Type{
+					"first": Map{ElementType: Tuple{ElementTypes: []Type{String, Bool}}},
+					"second": Set{
+						ElementType: List{ElementType: Number},
+					},
+				},
+			},
+			json: `{"first":{"a":["x",true],"b":null},"second":[[1,2],[]]}`,
+		},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -461,6 +503,40 @@ func TestValueFromJSONWithOpts(t *testing.T) {
 				},
 			},
 			json: `{"bool":true,"number":0,"unknown":"whatever"}`,
+		},
+		"nested-object-with-ignored-composite-attribute": {
+			value: NewValue(Object{
+				AttributeTypes: map[string]Type{
+					"nested": Object{
+						AttributeTypes: map[string]Type{
+							"known": Bool,
+						},
+					},
+					"sibling": List{ElementType: String},
+				},
+			}, map[string]Value{
+				"nested": NewValue(Object{
+					AttributeTypes: map[string]Type{
+						"known": Bool,
+					},
+				}, map[string]Value{
+					"known": NewValue(Bool, true),
+				}),
+				"sibling": NewValue(List{ElementType: String}, []Value{
+					NewValue(String, "after"),
+				}),
+			}),
+			typ: Object{
+				AttributeTypes: map[string]Type{
+					"nested": Object{
+						AttributeTypes: map[string]Type{
+							"known": Bool,
+						},
+					},
+					"sibling": List{ElementType: String},
+				},
+			},
+			json: `{"nested":{"ignored":{"a":[1,2,{"b":true}],"c":"x"},"known":true},"sibling":["after"]}`,
 		},
 	}
 	for name, test := range tests {
