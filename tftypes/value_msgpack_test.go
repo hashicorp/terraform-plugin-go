@@ -621,3 +621,98 @@ func TestValueFromMsgPack_LargeValidCollection(t *testing.T) {
 		t.Fatalf("unmarshaled large list did not match original")
 	}
 }
+
+func TestValueFromMsgPack_NestedErrorPath(t *testing.T) {
+	t.Parallel()
+
+	// Object with attribute "items" (list of strings), where index 1 is an integer instead of a string.
+	// map(1) -> "items" -> array(2) -> "ok", 42
+	data := []byte{
+		0x81,                          // fixmap(1)
+		0xa5, 'i', 't', 'e', 'm', 's', // "items"
+		0x92,           // fixarray(2)
+		0xa2, 'o', 'k', // "ok"
+		0x2a, // positive fixint 42
+	}
+
+	typ := Object{
+		AttributeTypes: map[string]Type{
+			"items": List{ElementType: String},
+		},
+	}
+
+	_, err := ValueFromMsgPack(data, typ)
+	if err == nil {
+		t.Fatalf("expected error unmarshaling invalid nested element, got nil")
+	}
+
+	wantPath := NewAttributePath().WithAttributeName("items").WithElementKeyInt(1)
+	pathErr, ok := err.(AttributePathError)
+	if !ok {
+		t.Fatalf("expected AttributePathError, got %T: %s", err, err)
+	}
+	if !wantPath.Equal(pathErr.Path) {
+		t.Fatalf("expected error path %s, got %s", wantPath, pathErr.Path)
+	}
+}
+
+func TestValueMarshalMsgPack_NestedErrorPath(t *testing.T) {
+	t.Parallel()
+
+	innerValType := Object{
+		AttributeTypes: map[string]Type{
+			"a_ok":  String,
+			"z_bad": String,
+		},
+	}
+	outerValType := Object{
+		AttributeTypes: map[string]Type{
+			"a_first":  String,
+			"b_nested": Tuple{ElementTypes: []Type{String, innerValType}},
+		},
+	}
+
+	val := NewValue(outerValType, map[string]Value{
+		"a_first": NewValue(String, "ok"),
+		"b_nested": NewValue(Tuple{ElementTypes: []Type{String, innerValType}}, []Value{
+			NewValue(String, "sibling"),
+			NewValue(innerValType, map[string]Value{
+				"a_ok":  NewValue(String, "fine"),
+				"z_bad": NewValue(String, "wrong-type"),
+			}),
+		}),
+	})
+
+	// Target type expects Bool for b_nested[1].z_bad so marshaling fails after preceding siblings succeed.
+	targetType := Object{
+		AttributeTypes: map[string]Type{
+			"a_first": String,
+			"b_nested": Tuple{ElementTypes: []Type{
+				String,
+				Object{
+					AttributeTypes: map[string]Type{
+						"a_ok":  String,
+						"z_bad": Bool,
+					},
+				},
+			}},
+		},
+	}
+
+	_, err := val.MarshalMsgPack(targetType) //nolint:staticcheck
+	if err == nil {
+		t.Fatalf("expected error marshaling mismatched nested element, got nil")
+	}
+
+	wantPath := NewAttributePath().
+		WithAttributeName("b_nested").
+		WithElementKeyInt(1).
+		WithAttributeName("z_bad")
+	pathErr, ok := err.(AttributePathError)
+	if !ok {
+		t.Fatalf("expected AttributePathError, got %T: %s", err, err)
+	}
+	if !wantPath.Equal(pathErr.Path) {
+		t.Fatalf("expected error path %s, got %s", wantPath, pathErr.Path)
+	}
+}

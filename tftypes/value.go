@@ -620,9 +620,12 @@ func (val Value) IsFullyNull() bool {
 // Deprecated: this is not meant to be called by third parties. Don't use it.
 func (val Value) MarshalMsgPack(t Type) ([]byte, error) {
 	var buf bytes.Buffer
-	enc := msgpack.NewEncoder(&buf)
+	enc := msgpack.GetEncoder()
+	defer msgpack.PutEncoder(enc)
+	enc.Reset(&buf)
 
-	err := marshalMsgPack(val, t, NewAttributePath(), enc)
+	var path attributePathBuilder
+	err := marshalMsgPack(val, t, &path, enc)
 	if err != nil {
 		return nil, err
 	}

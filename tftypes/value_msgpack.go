@@ -21,10 +21,41 @@ type msgPackUnknownType struct{}
 // an immediate OOM panic before elements are decoded.
 const maxInitialMsgPackAlloc = 1024
 
-var msgPackUnknownVal = msgPackUnknownType{}
+var (
+	msgPackUnknownVal   = msgPackUnknownType{}
+	msgPackUnknownBytes = []byte{0xd4, 0, 0}
+)
 
 func (u msgPackUnknownType) MarshalMsgpack() ([]byte, error) {
-	return []byte{0xd4, 0, 0}, nil
+	return msgPackUnknownBytes, nil
+}
+
+// attributePathBuilder maintains a mutable step stack during recursive
+// marshaling/unmarshaling and only materializes an immutable *AttributePath
+// when an error occurs.
+type attributePathBuilder struct {
+	steps []AttributePathStep
+}
+
+func (b *attributePathBuilder) push(step AttributePathStep) {
+	b.steps = append(b.steps, step)
+}
+
+func (b *attributePathBuilder) pop() {
+	b.steps = b.steps[:len(b.steps)-1]
+}
+
+func (b *attributePathBuilder) path() *AttributePath {
+	if len(b.steps) == 0 {
+		return NewAttributePath()
+	}
+	steps := make([]AttributePathStep, len(b.steps))
+	copy(steps, b.steps)
+	return NewAttributePathWithSteps(steps)
+}
+
+func (b *attributePathBuilder) newErrorf(format string, args ...interface{}) error {
+	return b.path().NewErrorf(format, args...)
 }
 
 // ValueFromMsgPack returns a Value from the MsgPack-encoded bytes, using the
@@ -37,20 +68,24 @@ func (u msgPackUnknownType) MarshalMsgpack() ([]byte, error) {
 // not covered under the API compatibility guarantees. Don't use this.
 func ValueFromMsgPack(data []byte, typ Type) (Value, error) {
 	r := bytes.NewReader(data)
-	dec := msgpack.NewDecoder(r)
-	return msgpackUnmarshal(dec, typ, NewAttributePath())
+	dec := msgpack.GetDecoder()
+	defer msgpack.PutDecoder(dec)
+	dec.Reset(r)
+
+	var path attributePathBuilder
+	return msgpackUnmarshal(dec, typ, &path)
 }
 
-func msgpackUnmarshal(dec *msgpack.Decoder, typ Type, path *AttributePath) (Value, error) {
+func msgpackUnmarshal(dec *msgpack.Decoder, typ Type, path *attributePathBuilder) (Value, error) {
 	peek, err := dec.PeekCode()
 	if err != nil {
-		return Value{}, path.NewErrorf("error peeking next byte: %w", err)
+		return Value{}, path.newErrorf("error peeking next byte: %w", err)
 	}
 	if msgpackCodes.IsExt(peek) {
 		// as with go-cty, assume all extensions are unknown values
 		err := dec.Skip()
 		if err != nil {
-			return Value{}, path.NewErrorf("error skipping extension byte: %w", err)
+			return Value{}, path.newErrorf("error skipping extension byte: %w", err)
 		}
 		return NewValue(typ, UnknownValue), nil
 	}
@@ -60,7 +95,7 @@ func msgpackUnmarshal(dec *msgpack.Decoder, typ Type, path *AttributePath) (Valu
 	if peek == msgpackCodes.Nil {
 		err := dec.Skip()
 		if err != nil {
-			return Value{}, path.NewErrorf("error skipping nil byte: %w", err)
+			return Value{}, path.newErrorf("error skipping nil byte: %w", err)
 		}
 		return NewValue(typ, nil), nil
 	}
@@ -69,18 +104,14 @@ func msgpackUnmarshal(dec *msgpack.Decoder, typ Type, path *AttributePath) (Valu
 	case typ.Is(String):
 		rv, err := dec.DecodeString()
 		if err != nil {
-			return Value{}, path.NewErrorf("error decoding string: %w", err)
+			return Value{}, path.newErrorf("error decoding string: %w", err)
 		}
 		return NewValue(String, rv), nil
 	case typ.Is(Number):
-		peek, err := dec.PeekCode()
-		if err != nil {
-			return Value{}, path.NewErrorf("couldn't peek number: %w", err)
-		}
 		if msgpackCodes.IsFixedNum(peek) {
 			rv, err := dec.DecodeInt64()
 			if err != nil {
-				return Value{}, path.NewErrorf("couldn't decode number as int64: %w", err)
+				return Value{}, path.newErrorf("couldn't decode number as int64: %w", err)
 			}
 			return NewValue(Number, new(big.Float).SetInt64(rv)), nil
 		}
@@ -88,25 +119,25 @@ func msgpackUnmarshal(dec *msgpack.Decoder, typ Type, path *AttributePath) (Valu
 		case msgpackCodes.Int8, msgpackCodes.Int16, msgpackCodes.Int32, msgpackCodes.Int64:
 			rv, err := dec.DecodeInt64()
 			if err != nil {
-				return Value{}, path.NewErrorf("couldn't decode number as int64: %w", err)
+				return Value{}, path.newErrorf("couldn't decode number as int64: %w", err)
 			}
 			return NewValue(Number, new(big.Float).SetInt64(rv)), nil
 		case msgpackCodes.Uint8, msgpackCodes.Uint16, msgpackCodes.Uint32, msgpackCodes.Uint64:
 			rv, err := dec.DecodeUint64()
 			if err != nil {
-				return Value{}, path.NewErrorf("couldn't decode number as uint64: %w", err)
+				return Value{}, path.newErrorf("couldn't decode number as uint64: %w", err)
 			}
 			return NewValue(Number, new(big.Float).SetUint64(rv)), nil
 		case msgpackCodes.Float, msgpackCodes.Double:
 			rv, err := dec.DecodeFloat64()
 			if err != nil {
-				return Value{}, path.NewErrorf("couldn't decode number as float64: %w", err)
+				return Value{}, path.newErrorf("couldn't decode number as float64: %w", err)
 			}
 			return NewValue(Number, big.NewFloat(rv)), nil
 		default:
 			rv, err := dec.DecodeString()
 			if err != nil {
-				return Value{}, path.NewErrorf("couldn't decode number as string: %w", err)
+				return Value{}, path.newErrorf("couldn't decode number as string: %w", err)
 			}
 			// according to
 			// https://github.com/hashicorp/go-cty/blob/85980079f637862fa8e43ddc82dd74315e2f4c85/cty/value_init.go#L49
@@ -115,14 +146,14 @@ func msgpackUnmarshal(dec *msgpack.Decoder, typ Type, path *AttributePath) (Valu
 			// strings.
 			fv, _, err := big.ParseFloat(rv, 10, 512, big.ToNearestEven)
 			if err != nil {
-				return Value{}, path.NewErrorf("error parsing %q as number: %w", rv, err)
+				return Value{}, path.newErrorf("error parsing %q as number: %w", rv, err)
 			}
 			return NewValue(Number, fv), nil
 		}
 	case typ.Is(Bool):
 		rv, err := dec.DecodeBool()
 		if err != nil {
-			return Value{}, path.NewErrorf("couldn't decode bool: %w", err)
+			return Value{}, path.newErrorf("couldn't decode bool: %w", err)
 		}
 		return NewValue(Bool, rv), nil
 	case typ.Is(List{}):
@@ -141,13 +172,13 @@ func msgpackUnmarshal(dec *msgpack.Decoder, typ Type, path *AttributePath) (Valu
 		//nolint:forcetypeassert // Is func above guarantees this type assertion
 		return msgpackUnmarshalObject(dec, typ.(Object).AttributeTypes, path)
 	}
-	return Value{}, path.NewErrorf("unsupported type %s", typ.String())
+	return Value{}, path.newErrorf("unsupported type %s", typ.String())
 }
 
-func msgpackUnmarshalList(dec *msgpack.Decoder, typ Type, path *AttributePath) (Value, error) {
+func msgpackUnmarshalList(dec *msgpack.Decoder, typ Type, path *attributePathBuilder) (Value, error) {
 	length, err := dec.DecodeArrayLen()
 	if err != nil {
-		return Value{}, path.NewErrorf("error decoding list length: %w", err)
+		return Value{}, path.newErrorf("error decoding list length: %w", err)
 	}
 
 	switch {
@@ -163,8 +194,9 @@ func msgpackUnmarshalList(dec *msgpack.Decoder, typ Type, path *AttributePath) (
 
 	vals := make([]Value, 0, min(length, maxInitialMsgPackAlloc))
 	for i := 0; i < length; i++ {
-		innerPath := path.WithElementKeyInt(i)
-		val, err := msgpackUnmarshal(dec, typ, innerPath)
+		path.push(ElementKeyInt(i))
+		val, err := msgpackUnmarshal(dec, typ, path)
+		path.pop()
 		if err != nil {
 			return Value{}, err
 		}
@@ -184,10 +216,10 @@ func msgpackUnmarshalList(dec *msgpack.Decoder, typ Type, path *AttributePath) (
 	}, vals), nil
 }
 
-func msgpackUnmarshalSet(dec *msgpack.Decoder, typ Type, path *AttributePath) (Value, error) {
+func msgpackUnmarshalSet(dec *msgpack.Decoder, typ Type, path *attributePathBuilder) (Value, error) {
 	length, err := dec.DecodeArrayLen()
 	if err != nil {
-		return Value{}, path.NewErrorf("error decoding set length: %w", err)
+		return Value{}, path.newErrorf("error decoding set length: %w", err)
 	}
 
 	switch {
@@ -203,8 +235,9 @@ func msgpackUnmarshalSet(dec *msgpack.Decoder, typ Type, path *AttributePath) (V
 
 	vals := make([]Value, 0, min(length, maxInitialMsgPackAlloc))
 	for i := 0; i < length; i++ {
-		innerPath := path.WithElementKeyInt(i)
-		val, err := msgpackUnmarshal(dec, typ, innerPath)
+		path.push(ElementKeyInt(i))
+		val, err := msgpackUnmarshal(dec, typ, path)
+		path.pop()
 		if err != nil {
 			return Value{}, err
 		}
@@ -221,10 +254,10 @@ func msgpackUnmarshalSet(dec *msgpack.Decoder, typ Type, path *AttributePath) (V
 	}, vals), nil
 }
 
-func msgpackUnmarshalMap(dec *msgpack.Decoder, typ Type, path *AttributePath) (Value, error) {
+func msgpackUnmarshalMap(dec *msgpack.Decoder, typ Type, path *attributePathBuilder) (Value, error) {
 	length, err := dec.DecodeMapLen()
 	if err != nil {
-		return Value{}, path.NewErrorf("error decoding map length: %w", err)
+		return Value{}, path.newErrorf("error decoding map length: %w", err)
 	}
 
 	switch {
@@ -242,10 +275,11 @@ func msgpackUnmarshalMap(dec *msgpack.Decoder, typ Type, path *AttributePath) (V
 	for i := 0; i < length; i++ {
 		key, err := dec.DecodeString()
 		if err != nil {
-			return Value{}, path.NewErrorf("error decoding map key: %w", err)
+			return Value{}, path.newErrorf("error decoding map key: %w", err)
 		}
-		innerPath := path.WithElementKeyString(key)
-		val, err := msgpackUnmarshal(dec, typ, innerPath)
+		path.push(ElementKeyString(key))
+		val, err := msgpackUnmarshal(dec, typ, path)
+		path.pop()
 		if err != nil {
 			return Value{}, err
 		}
@@ -257,10 +291,10 @@ func msgpackUnmarshalMap(dec *msgpack.Decoder, typ Type, path *AttributePath) (V
 	}, vals), nil
 }
 
-func msgpackUnmarshalTuple(dec *msgpack.Decoder, types []Type, path *AttributePath) (Value, error) {
+func msgpackUnmarshalTuple(dec *msgpack.Decoder, types []Type, path *attributePathBuilder) (Value, error) {
 	length, err := dec.DecodeArrayLen()
 	if err != nil {
-		return Value{}, path.NewErrorf("error decoding tuple length: %w", err)
+		return Value{}, path.newErrorf("error decoding tuple length: %w", err)
 	}
 
 	switch {
@@ -269,14 +303,15 @@ func msgpackUnmarshalTuple(dec *msgpack.Decoder, types []Type, path *AttributePa
 			ElementTypes: types,
 		}, nil), nil
 	case length != len(types):
-		return Value{}, path.NewErrorf("error decoding tuple; expected %d items, got %d", len(types), length)
+		return Value{}, path.newErrorf("error decoding tuple; expected %d items, got %d", len(types), length)
 	}
 
 	vals := make([]Value, 0, length)
 	for i := 0; i < length; i++ {
-		innerPath := path.WithElementKeyInt(i)
+		path.push(ElementKeyInt(i))
 		typ := types[i]
-		val, err := msgpackUnmarshal(dec, typ, innerPath)
+		val, err := msgpackUnmarshal(dec, typ, path)
+		path.pop()
 		if err != nil {
 			return Value{}, err
 		}
@@ -288,10 +323,10 @@ func msgpackUnmarshalTuple(dec *msgpack.Decoder, types []Type, path *AttributePa
 	}, vals), nil
 }
 
-func msgpackUnmarshalObject(dec *msgpack.Decoder, types map[string]Type, path *AttributePath) (Value, error) {
+func msgpackUnmarshalObject(dec *msgpack.Decoder, types map[string]Type, path *attributePathBuilder) (Value, error) {
 	length, err := dec.DecodeMapLen()
 	if err != nil {
-		return Value{}, path.NewErrorf("error decoding object length: %w", err)
+		return Value{}, path.newErrorf("error decoding object length: %w", err)
 	}
 
 	switch {
@@ -300,21 +335,22 @@ func msgpackUnmarshalObject(dec *msgpack.Decoder, types map[string]Type, path *A
 			AttributeTypes: types,
 		}, nil), nil
 	case length != len(types):
-		return Value{}, path.NewErrorf("error decoding object; expected %d attributes, got %d", len(types), length)
+		return Value{}, path.newErrorf("error decoding object; expected %d attributes, got %d", len(types), length)
 	}
 
 	vals := make(map[string]Value, length)
 	for i := 0; i < length; i++ {
 		key, err := dec.DecodeString()
 		if err != nil {
-			return Value{}, path.NewErrorf("error decoding object key: %w", err)
+			return Value{}, path.newErrorf("error decoding object key: %w", err)
 		}
 		typ, exists := types[key]
 		if !exists {
-			return Value{}, path.NewErrorf("unknown attribute %q", key)
+			return Value{}, path.newErrorf("unknown attribute %q", key)
 		}
-		innerPath := path.WithAttributeName(key)
-		val, err := msgpackUnmarshal(dec, typ, innerPath)
+		path.push(AttributeName(key))
+		val, err := msgpackUnmarshal(dec, typ, path)
+		path.pop()
 		if err != nil {
 			return Value{}, err
 		}
@@ -326,46 +362,45 @@ func msgpackUnmarshalObject(dec *msgpack.Decoder, types map[string]Type, path *A
 	}, vals), nil
 }
 
-func msgpackUnmarshalDynamic(dec *msgpack.Decoder, path *AttributePath) (Value, error) {
+func msgpackUnmarshalDynamic(dec *msgpack.Decoder, path *attributePathBuilder) (Value, error) {
 	length, err := dec.DecodeArrayLen()
 	if err != nil {
-		return Value{}, path.NewErrorf("error checking length of DynamicPseudoType value: %w", err)
+		return Value{}, path.newErrorf("error checking length of DynamicPseudoType value: %w", err)
 	}
 
 	switch {
 	case length == -1:
 		return newValue(DynamicPseudoType, nil)
 	case length != 2:
-		return Value{}, path.NewErrorf("expected %d elements in DynamicPseudoType array, got %d", 2, length)
+		return Value{}, path.newErrorf("expected %d elements in DynamicPseudoType array, got %d", 2, length)
 	}
 
 	typeJSON, err := dec.DecodeBytes()
 	if err != nil {
-		return Value{}, path.NewErrorf("error decoding bytes: %w", err)
+		return Value{}, path.newErrorf("error decoding bytes: %w", err)
 	}
 	typ, err := ParseJSONType(typeJSON) //nolint:staticcheck
 	if err != nil {
-		return Value{}, path.NewErrorf("error parsing type information: %w", err)
+		return Value{}, path.newErrorf("error parsing type information: %w", err)
 	}
 	return msgpackUnmarshal(dec, typ, path)
 }
 
-func marshalMsgPack(val Value, typ Type, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPack(val Value, typ Type, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	if typ.Is(DynamicPseudoType) && !val.Type().Is(DynamicPseudoType) {
-		return marshalMsgPackDynamicPseudoType(val, typ, p, enc)
-
+		return marshalMsgPackDynamicPseudoType(val, p, enc)
 	}
 	if !val.IsKnown() {
 		err := enc.Encode(msgPackUnknownVal)
 		if err != nil {
-			return p.NewErrorf("error encoding UnknownValue: %w", err)
+			return p.newErrorf("error encoding UnknownValue: %w", err)
 		}
 		return nil
 	}
 	if val.IsNull() {
 		err := enc.EncodeNil()
 		if err != nil {
-			return p.NewErrorf("error encoding null value: %w", err)
+			return p.newErrorf("error encoding null value: %w", err)
 		}
 		return nil
 	}
@@ -395,99 +430,101 @@ func marshalMsgPack(val Value, typ Type, p *AttributePath, enc *msgpack.Encoder)
 	return fmt.Errorf("unknown type %s", typ)
 }
 
-func marshalMsgPackDynamicPseudoType(val Value, _ Type, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackDynamicPseudoType(val Value, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	typeJSON, err := val.Type().MarshalJSON()
 	if err != nil {
-		return p.NewErrorf("error generating JSON for type %s: %w", val.Type(), err)
+		return p.newErrorf("error generating JSON for type %s: %w", val.Type(), err)
 	}
 	err = enc.EncodeArrayLen(2)
 	if err != nil {
-		return p.NewErrorf("error encoding array length:  %w", err)
+		return p.newErrorf("error encoding array length:  %w", err)
 	}
 	err = enc.EncodeBytes(typeJSON)
 	if err != nil {
-		return p.NewErrorf("error encoding JSON type info: %w", err)
+		return p.newErrorf("error encoding JSON type info: %w", err)
 	}
 	err = marshalMsgPack(val, val.Type(), p, enc)
 	if err != nil {
-		return p.NewErrorf("error marshaling DynamicPseudoType value: %w", err)
+		return p.newErrorf("error marshaling DynamicPseudoType value: %w", err)
 	}
 	return nil
 }
 
-func marshalMsgPackString(val Value, typ Type, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackString(val Value, typ Type, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	s, ok := val.value.(string)
 	if !ok {
-		return unexpectedValueTypeError(p, s, val.value, typ)
+		return unexpectedValueTypeError(p.path(), s, val.value, typ)
 	}
 	err := enc.EncodeString(s)
 	if err != nil {
-		return p.NewErrorf("error encoding string value: %w", err)
+		return p.newErrorf("error encoding string value: %w", err)
 	}
 	return nil
 }
 
-func marshalMsgPackNumber(val Value, typ Type, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackNumber(val Value, typ Type, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	n, ok := val.value.(*big.Float)
 	if !ok {
-		return unexpectedValueTypeError(p, n, val.value, typ)
+		return unexpectedValueTypeError(p.path(), n, val.value, typ)
 	}
 	if n.IsInf() {
 		if n.Sign() == -1 {
 			err := enc.EncodeFloat64(math.Inf(-1))
 			if err != nil {
-				return p.NewErrorf("error encoding negative infinity: %w", err)
+				return p.newErrorf("error encoding negative infinity: %w", err)
 			}
 		} else if n.Sign() == 1 {
 			err := enc.EncodeFloat64(math.Inf(1))
 			if err != nil {
-				return p.NewErrorf("error encoding positive infinity: %w", err)
+				return p.newErrorf("error encoding positive infinity: %w", err)
 			}
 		} else {
-			return p.NewErrorf("error encoding unknown infiniy: sign %d is unknown", n.Sign())
+			return p.newErrorf("error encoding unknown infiniy: sign %d is unknown", n.Sign())
 		}
 	} else if iv, acc := n.Int64(); acc == big.Exact {
 		err := enc.EncodeInt(iv)
 		if err != nil {
-			return p.NewErrorf("error encoding int value: %w", err)
+			return p.newErrorf("error encoding int value: %w", err)
 		}
 	} else if fv, acc := n.Float64(); acc == big.Exact && !n.IsInt() {
 		err := enc.EncodeFloat64(fv)
 		if err != nil {
-			return p.NewErrorf("error encoding float value: %w", err)
+			return p.newErrorf("error encoding float value: %w", err)
 		}
 	} else {
 		err := enc.EncodeString(n.Text('f', -1))
 		if err != nil {
-			return p.NewErrorf("error encoding number string value: %w", err)
+			return p.newErrorf("error encoding number string value: %w", err)
 		}
 	}
 	return nil
 }
 
-func marshalMsgPackBool(val Value, typ Type, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackBool(val Value, typ Type, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	b, ok := val.value.(bool)
 	if !ok {
-		return unexpectedValueTypeError(p, b, val.value, typ)
+		return unexpectedValueTypeError(p.path(), b, val.value, typ)
 	}
 	err := enc.EncodeBool(b)
 	if err != nil {
-		return p.NewErrorf("error encoding bool value: %w", err)
+		return p.newErrorf("error encoding bool value: %w", err)
 	}
 	return nil
 }
 
-func marshalMsgPackList(val Value, typ List, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackList(val Value, typ List, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	l, ok := val.value.([]Value)
 	if !ok {
-		return unexpectedValueTypeError(p, l, val.value, typ)
+		return unexpectedValueTypeError(p.path(), l, val.value, typ)
 	}
 	err := enc.EncodeArrayLen(len(l))
 	if err != nil {
-		return p.NewErrorf("error encoding list length: %w", err)
+		return p.newErrorf("error encoding list length: %w", err)
 	}
 	for pos, i := range l {
-		err := marshalMsgPack(i, typ.ElementType, p.WithElementKeyInt(pos), enc)
+		p.push(ElementKeyInt(pos))
+		err := marshalMsgPack(i, typ.ElementType, p, enc)
+		p.pop()
 		if err != nil {
 			return err
 		}
@@ -495,17 +532,19 @@ func marshalMsgPackList(val Value, typ List, p *AttributePath, enc *msgpack.Enco
 	return nil
 }
 
-func marshalMsgPackSet(val Value, typ Set, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackSet(val Value, typ Set, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	s, ok := val.value.([]Value)
 	if !ok {
-		return unexpectedValueTypeError(p, s, val.value, typ)
+		return unexpectedValueTypeError(p.path(), s, val.value, typ)
 	}
 	err := enc.EncodeArrayLen(len(s))
 	if err != nil {
-		return p.NewErrorf("error encoding set length: %w", err)
+		return p.newErrorf("error encoding set length: %w", err)
 	}
 	for _, i := range s {
-		err := marshalMsgPack(i, typ.ElementType, p.WithElementKeyValue(i), enc)
+		p.push(ElementKeyValue(i))
+		err := marshalMsgPack(i, typ.ElementType, p, enc)
+		p.pop()
 		if err != nil {
 			return err
 		}
@@ -513,19 +552,21 @@ func marshalMsgPackSet(val Value, typ Set, p *AttributePath, enc *msgpack.Encode
 	return nil
 }
 
-func marshalMsgPackMap(val Value, typ Map, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackMap(val Value, typ Map, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	m, ok := val.value.(map[string]Value)
 	if !ok {
-		return unexpectedValueTypeError(p, m, val.value, typ)
+		return unexpectedValueTypeError(p.path(), m, val.value, typ)
 	}
 	err := enc.EncodeMapLen(len(m))
 	if err != nil {
-		return p.NewErrorf("error encoding map length: %w", err)
+		return p.newErrorf("error encoding map length: %w", err)
 	}
 	for k, v := range m {
-		err := marshalMsgPack(NewValue(String, k), String, p.WithElementKeyString(k), enc)
-		if err != nil {
-			return p.NewErrorf("error encoding map key: %w", err)
+		if err := enc.EncodeString(k); err != nil {
+			p.push(ElementKeyString(k))
+			err = p.newErrorf("error encoding map key: %w", err)
+			p.pop()
+			return err
 		}
 		err = marshalMsgPack(v, typ.ElementType, p, enc)
 		if err != nil {
@@ -535,19 +576,21 @@ func marshalMsgPackMap(val Value, typ Map, p *AttributePath, enc *msgpack.Encode
 	return nil
 }
 
-func marshalMsgPackTuple(val Value, typ Tuple, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackTuple(val Value, typ Tuple, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	t, ok := val.value.([]Value)
 	if !ok {
-		return unexpectedValueTypeError(p, t, val.value, typ)
+		return unexpectedValueTypeError(p.path(), t, val.value, typ)
 	}
 	types := typ.ElementTypes
 	err := enc.EncodeArrayLen(len(types))
 	if err != nil {
-		return p.NewErrorf("error encoding tuple length: %w", err)
+		return p.newErrorf("error encoding tuple length: %w", err)
 	}
 	for pos, v := range t {
 		ty := types[pos]
-		err := marshalMsgPack(v, ty, p.WithElementKeyInt(pos), enc)
+		p.push(ElementKeyInt(pos))
+		err := marshalMsgPack(v, ty, p, enc)
+		p.pop()
 		if err != nil {
 			return err
 		}
@@ -555,10 +598,10 @@ func marshalMsgPackTuple(val Value, typ Tuple, p *AttributePath, enc *msgpack.En
 	return nil
 }
 
-func marshalMsgPackObject(val Value, typ Object, p *AttributePath, enc *msgpack.Encoder) error {
+func marshalMsgPackObject(val Value, typ Object, p *attributePathBuilder, enc *msgpack.Encoder) error {
 	o, ok := val.value.(map[string]Value)
 	if !ok {
-		return unexpectedValueTypeError(p, o, val.value, typ)
+		return unexpectedValueTypeError(p.path(), o, val.value, typ)
 	}
 	types := typ.AttributeTypes
 	keys := make([]string, 0, len(types))
@@ -568,19 +611,24 @@ func marshalMsgPackObject(val Value, typ Object, p *AttributePath, enc *msgpack.
 	sort.Strings(keys)
 	err := enc.EncodeMapLen(len(keys))
 	if err != nil {
-		return p.NewErrorf("error encoding object length: %w", err)
+		return p.newErrorf("error encoding object length: %w", err)
 	}
 	for _, k := range keys {
 		ty := types[k]
 		v, ok := o[k]
+		p.push(AttributeName(k))
 		if !ok {
-			return p.WithAttributeName(k).NewErrorf("no value set")
-		}
-		err := marshalMsgPack(NewValue(String, k), String, p.WithAttributeName(k), enc)
-		if err != nil {
+			err := p.newErrorf("no value set")
+			p.pop()
 			return err
 		}
-		err = marshalMsgPack(v, ty, p.WithAttributeName(k), enc)
+		if err := enc.EncodeString(k); err != nil {
+			err = p.newErrorf("error encoding string value: %w", err)
+			p.pop()
+			return err
+		}
+		err = marshalMsgPack(v, ty, p, enc)
+		p.pop()
 		if err != nil {
 			return err
 		}
