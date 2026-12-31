@@ -23,7 +23,7 @@ type Set struct {
 // returning the Type found at that AttributePath within the Set. If the
 // AttributePathStep cannot be applied to the Set, an ErrInvalidStep error
 // will be returned.
-func (s Set) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (s Set) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	switch step.(type) {
 	case ElementKeyValue:
 		return s.ElementType, nil
@@ -82,7 +82,7 @@ func (s Set) supportedGoTypes() []string {
 	return []string{"[]tftypes.Value"}
 }
 
-func valueFromSet(typ Type, in interface{}) (Value, error) {
+func valueFromSet(typ Type, in any) (Value, error) {
 	switch value := in.(type) {
 	case []Value:
 		var elType Type

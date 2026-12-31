@@ -14,11 +14,11 @@ import (
 // ValidateResourceConfigClientCapabilities generates a TRACE "Announced client capabilities" log.
 func ValidateResourceConfigClientCapabilities(ctx context.Context, capabilities *tfprotov6.ValidateResourceConfigClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityWriteOnlyAttributesAllowed: capabilities.WriteOnlyAttributesAllowed,
 	}
 
@@ -28,11 +28,11 @@ func ValidateResourceConfigClientCapabilities(ctx context.Context, capabilities 
 // ConfigureProviderClientCapabilities generates a TRACE "Announced client capabilities" log.
 func ConfigureProviderClientCapabilities(ctx context.Context, capabilities *tfprotov6.ConfigureProviderClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityDeferralAllowed: capabilities.DeferralAllowed,
 	}
 
@@ -42,11 +42,11 @@ func ConfigureProviderClientCapabilities(ctx context.Context, capabilities *tfpr
 // ReadDataSourceClientCapabilities generates a TRACE "Announced client capabilities" log.
 func ReadDataSourceClientCapabilities(ctx context.Context, capabilities *tfprotov6.ReadDataSourceClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityDeferralAllowed: capabilities.DeferralAllowed,
 	}
 
@@ -56,11 +56,11 @@ func ReadDataSourceClientCapabilities(ctx context.Context, capabilities *tfproto
 // ReadResourceClientCapabilities generates a TRACE "Announced client capabilities" log.
 func ReadResourceClientCapabilities(ctx context.Context, capabilities *tfprotov6.ReadResourceClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityDeferralAllowed: capabilities.DeferralAllowed,
 	}
 
@@ -70,11 +70,11 @@ func ReadResourceClientCapabilities(ctx context.Context, capabilities *tfprotov6
 // PlanResourceChangeClientCapabilities generates a TRACE "Announced client capabilities" log.
 func PlanResourceChangeClientCapabilities(ctx context.Context, capabilities *tfprotov6.PlanResourceChangeClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityDeferralAllowed: capabilities.DeferralAllowed,
 	}
 
@@ -84,11 +84,11 @@ func PlanResourceChangeClientCapabilities(ctx context.Context, capabilities *tfp
 // ImportResourceStateClientCapabilities generates a TRACE "Announced client capabilities" log.
 func ImportResourceStateClientCapabilities(ctx context.Context, capabilities *tfprotov6.ImportResourceStateClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityDeferralAllowed: capabilities.DeferralAllowed,
 	}
 
@@ -98,11 +98,11 @@ func ImportResourceStateClientCapabilities(ctx context.Context, capabilities *tf
 // OpenEphemeralResourceClientCapabilities generates a TRACE "Announced client capabilities" log.
 func OpenEphemeralResourceClientCapabilities(ctx context.Context, capabilities *tfprotov6.OpenEphemeralResourceClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityDeferralAllowed: capabilities.DeferralAllowed,
 	}
 
@@ -112,11 +112,11 @@ func OpenEphemeralResourceClientCapabilities(ctx context.Context, capabilities *
 // PlanActionClientCapabilities generates a TRACE "Announced client capabilities" log.
 func PlanActionClientCapabilities(ctx context.Context, capabilities *tfprotov6.PlanActionClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityDeferralAllowed: capabilities.DeferralAllowed,
 	}
 
@@ -126,11 +126,11 @@ func PlanActionClientCapabilities(ctx context.Context, capabilities *tfprotov6.P
 // ConfigureStateStoreClientCapabilities generates a TRACE "Announced client capabilities" log.
 func ConfigureStateStoreClientCapabilities(ctx context.Context, capabilities *tfprotov6.ConfigureStateStoreClientCapabilities) {
 	if capabilities == nil {
-		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]interface{}{})
+		logging.ProtocolTrace(ctx, "No announced client capabilities", map[string]any{})
 		return
 	}
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyClientCapabilityChunkSize: formatByteSizeToMB(capabilities.ChunkSize), // convert to megabytes for a nicer log message
 	}
 

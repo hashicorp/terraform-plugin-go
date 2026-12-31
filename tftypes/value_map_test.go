@@ -12,7 +12,7 @@ func Test_newValue_map(t *testing.T) {
 	t.Parallel()
 	type testCase struct {
 		typ      Type
-		val      interface{}
+		val      any
 		err      *regexp.Regexp
 		expected Value
 	}

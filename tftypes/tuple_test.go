@@ -16,7 +16,7 @@ func TestTupleApplyTerraform5AttributePathStep(t *testing.T) {
 	testCases := map[string]struct {
 		tuple         Tuple
 		step          AttributePathStep
-		expectedType  interface{}
+		expectedType  any
 		expectedError error
 	}{
 		"AttributeName": {

@@ -16,7 +16,7 @@ func TestPrimitiveApplyTerraform5AttributePathStep(t *testing.T) {
 	testCases := map[string]struct {
 		primitive     primitive
 		step          AttributePathStep
-		expectedType  interface{}
+		expectedType  any
 		expectedError error
 	}{
 		"Bool-AttributeName": {

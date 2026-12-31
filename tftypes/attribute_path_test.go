@@ -16,7 +16,7 @@ type attributePathStepperTestStruct struct {
 	Colors attributePathStepperTestSlice
 }
 
-func (a attributePathStepperTestStruct) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (a attributePathStepperTestStruct) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	attributeName, ok := step.(AttributeName)
 	if !ok {
 		return nil, fmt.Errorf("unsupported attribute path step type: %T", step)
@@ -32,7 +32,7 @@ func (a attributePathStepperTestStruct) ApplyTerraform5AttributePathStep(step At
 
 type attributePathStepperTestSlice []string
 
-func (a attributePathStepperTestSlice) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (a attributePathStepperTestSlice) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	element, ok := step.(ElementKeyInt)
 	if !ok {
 		return nil, fmt.Errorf("unsupported attribute path step type: %T", step)
@@ -46,18 +46,18 @@ func (a attributePathStepperTestSlice) ApplyTerraform5AttributePathStep(step Att
 func TestWalkAttributePath(t *testing.T) {
 	t.Parallel()
 	type testCase struct {
-		in       interface{}
+		in       any
 		path     *AttributePath
-		expected interface{}
+		expected any
 	}
 	tests := map[string]testCase{
 		"msi-root": {
-			in: map[string]interface{}{
-				"a": map[string]interface{}{
+			in: map[string]any{
+				"a": map[string]any{
 					"red":  true,
 					"blue": 123,
 				},
-				"b": map[string]interface{}{
+				"b": map[string]any{
 					"red":  false,
 					"blue": 234,
 				},
@@ -67,18 +67,18 @@ func TestWalkAttributePath(t *testing.T) {
 					AttributeName("a"),
 				},
 			},
-			expected: map[string]interface{}{
+			expected: map[string]any{
 				"red":  true,
 				"blue": 123,
 			},
 		},
 		"msi-full": {
-			in: map[string]interface{}{
-				"a": map[string]interface{}{
+			in: map[string]any{
+				"a": map[string]any{
 					"red":  true,
 					"blue": 123,
 				},
-				"b": map[string]interface{}{
+				"b": map[string]any{
 					"red":  false,
 					"blue": 234,
 				},
@@ -264,16 +264,16 @@ func TestWalkAttributePath(t *testing.T) {
 			expected: String,
 		},
 		"slice-interface-root": {
-			in: []interface{}{
-				map[string]interface{}{
+			in: []any{
+				map[string]any{
 					"a": true,
 					"b": 123,
 					"c": "hello",
 				},
-				map[string]interface{}{
+				map[string]any{
 					"a": false,
 					"b": 1234,
-					"c": []interface{}{
+					"c": []any{
 						"hello world",
 						"happy terraforming",
 					},
@@ -284,26 +284,26 @@ func TestWalkAttributePath(t *testing.T) {
 					ElementKeyInt(1),
 				},
 			},
-			expected: map[string]interface{}{
+			expected: map[string]any{
 				"a": false,
 				"b": 1234,
-				"c": []interface{}{
+				"c": []any{
 					"hello world",
 					"happy terraforming",
 				},
 			},
 		},
 		"slice-interface-full": {
-			in: []interface{}{
-				map[string]interface{}{
+			in: []any{
+				map[string]any{
 					"a": true,
 					"b": 123,
 					"c": "hello",
 				},
-				map[string]interface{}{
+				map[string]any{
 					"a": false,
 					"b": 1234,
-					"c": []interface{}{
+					"c": []any{
 						"hello world",
 						"happy terraforming",
 					},
@@ -319,7 +319,7 @@ func TestWalkAttributePath(t *testing.T) {
 			expected: "hello world",
 		},
 		"attributepathstepper": {
-			in: []interface{}{
+			in: []any{
 				attributePathStepperTestStruct{
 					Name: "terraform",
 					Colors: []string{

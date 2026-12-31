@@ -30,7 +30,7 @@ func DownstreamRequest(ctx context.Context) context.Context {
 //     request start and diagnostic severity counts
 //   - Per-diagnostic logs
 func DownstreamServerEvent(ctx context.Context, diagnostics diag.Diagnostics) {
-	eventFields := map[string]interface{}{
+	eventFields := map[string]any{
 		logging.KeyDiagnosticErrorCount:   diagnostics.ErrorCount(),
 		logging.KeyDiagnosticWarningCount: diagnostics.WarningCount(),
 	}
@@ -49,7 +49,7 @@ func DownstreamServerEvent(ctx context.Context, diagnostics diag.Diagnostics) {
 //     diagnostic severity counts
 //   - Per-diagnostic logs
 func DownstreamResponse(ctx context.Context, diagnostics diag.Diagnostics) {
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyDiagnosticErrorCount:   diagnostics.ErrorCount(),
 		logging.KeyDiagnosticWarningCount: diagnostics.WarningCount(),
 	}
@@ -70,7 +70,7 @@ func DownstreamResponse(ctx context.Context, diagnostics diag.Diagnostics) {
 func DownstreamResponseWithError(ctx context.Context, funcErr *tfprotov5.FunctionError) {
 	fe := (*funcerr.FunctionError)(funcErr)
 
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyFunctionErrorExists: fe.HasError(),
 	}
 

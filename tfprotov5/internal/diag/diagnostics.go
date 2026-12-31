@@ -43,7 +43,7 @@ func (d Diagnostics) Log(ctx context.Context) {
 			continue
 		}
 
-		diagnosticFields := map[string]interface{}{
+		diagnosticFields := map[string]any{
 			logging.KeyDiagnosticDetail:   diagnostic.Detail,
 			logging.KeyDiagnosticSeverity: diagnostic.Severity.String(),
 			logging.KeyDiagnosticSummary:  diagnostic.Summary,

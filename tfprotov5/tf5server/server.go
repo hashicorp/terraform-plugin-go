@@ -396,7 +396,7 @@ func Serve(name string, serverFactory func() tfprotov5.ProviderServer, opts ...S
 	if conf.managedDebugEnvFilePath != "" {
 		fmt.Printf("Writing reattach configuration to env file at path %s\n", conf.managedDebugEnvFilePath)
 
-		err = os.WriteFile(conf.managedDebugEnvFilePath, []byte(fmt.Sprintf("%s='%s'\n", envTfReattachProviders, strings.ReplaceAll(reattachStr, `'`, `'"'"'`))), 0644)
+		err = os.WriteFile(conf.managedDebugEnvFilePath, fmt.Appendf(nil, "%s='%s'\n", envTfReattachProviders, strings.ReplaceAll(reattachStr, `'`, `'"'"'`)), 0644)
 		if err != nil {
 			return fmt.Errorf("Error writing to env file at path %s: %w", conf.managedDebugEnvFilePath, err)
 		}
@@ -527,7 +527,7 @@ func (s *server) GetMetadata(ctx context.Context, protoReq *tfplugin5.GetMetadat
 	resp, err := s.downstream.GetMetadata(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -555,7 +555,7 @@ func (s *server) GetSchema(ctx context.Context, protoReq *tfplugin5.GetProviderS
 	resp, err := s.downstream.GetProviderSchema(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -583,7 +583,7 @@ func (s *server) GetResourceIdentitySchemas(ctx context.Context, protoReq *tfplu
 	resp, err := s.downstream.GetResourceIdentitySchemas(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -612,7 +612,7 @@ func (s *server) PrepareProviderConfig(ctx context.Context, protoReq *tfplugin5.
 	resp, err := s.downstream.PrepareProviderConfig(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -642,7 +642,7 @@ func (s *server) Configure(ctx context.Context, protoReq *tfplugin5.Configure_Re
 	resp, err := s.downstream.ConfigureProvider(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -682,7 +682,7 @@ func (s *server) Stop(ctx context.Context, protoReq *tfplugin5.Stop_Request) (*t
 	resp, err := s.downstream.StopProvider(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -715,7 +715,7 @@ func (s *server) ValidateDataSourceConfig(ctx context.Context, protoReq *tfplugi
 	resp, err := s.downstream.ValidateDataSourceConfig(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -746,7 +746,7 @@ func (s *server) ReadDataSource(ctx context.Context, protoReq *tfplugin5.ReadDat
 	resp, err := s.downstream.ReadDataSource(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -783,7 +783,7 @@ func (s *server) ValidateResourceTypeConfig(ctx context.Context, protoReq *tfplu
 	resp, err := s.downstream.ValidateResourceTypeConfig(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -811,7 +811,7 @@ func (s *server) UpgradeResourceState(ctx context.Context, protoReq *tfplugin5.U
 	resp, err := s.downstream.UpgradeResourceState(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -840,7 +840,7 @@ func (s *server) UpgradeResourceIdentity(ctx context.Context, protoReq *tfplugin
 	resp, err := s.downstream.UpgradeResourceIdentity(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -876,7 +876,7 @@ func (s *server) ReadResource(ctx context.Context, protoReq *tfplugin5.ReadResou
 	resp, err := s.downstream.ReadResource(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -919,7 +919,7 @@ func (s *server) PlanResourceChange(ctx context.Context, protoReq *tfplugin5.Pla
 	resp, err := s.downstream.PlanResourceChange(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -960,7 +960,7 @@ func (s *server) ApplyResourceChange(ctx context.Context, protoReq *tfplugin5.Ap
 	resp, err := s.downstream.ApplyResourceChange(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -992,7 +992,7 @@ func (s *server) ImportResourceState(ctx context.Context, protoReq *tfplugin5.Im
 	resp, err := s.downstream.ImportResourceState(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -1030,7 +1030,7 @@ func (s *server) MoveResourceState(ctx context.Context, protoReq *tfplugin5.Move
 	resp, err := s.downstream.MoveResourceState(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 
 		return nil, err
 	}
@@ -1262,7 +1262,7 @@ func (s *server) ValidateListResourceConfig(ctx context.Context, protoReq *tfplu
 	resp, err := listResourceServer.ValidateListResourceConfig(ctx, req)
 
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -1302,7 +1302,7 @@ func (s *server) ListResource(protoReq *tfplugin5.ListResource_Request, protoStr
 
 	resp, err := downstream.ListResource(ctx, req)
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return err
 	}
 
@@ -1420,7 +1420,7 @@ func (s *server) PlanAction(ctx context.Context, protoReq *tfplugin5.PlanAction_
 	// resp, err := s.downstream.PlanAction(ctx, req)
 	resp, err := actionsProviderServer.PlanAction(ctx, req)
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return nil, err
 	}
 
@@ -1483,7 +1483,7 @@ func (s *server) InvokeAction(protoReq *tfplugin5.InvokeAction_Request, protoStr
 	// resp, err := s.downstream.InvokeAction(ctx, req)
 	resp, err := actionsProviderServer.InvokeAction(ctx, req)
 	if err != nil {
-		logging.ProtocolError(ctx, "Error from downstream", map[string]interface{}{logging.KeyError: err})
+		logging.ProtocolError(ctx, "Error from downstream", map[string]any{logging.KeyError: err})
 		return err
 	}
 

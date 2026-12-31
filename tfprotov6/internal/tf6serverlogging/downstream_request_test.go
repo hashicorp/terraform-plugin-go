@@ -39,7 +39,7 @@ func TestDownstreamRequest(t *testing.T) {
 		t.Fatalf("unable to read multiple line JSON: %s", err)
 	}
 
-	expectedEntries := []map[string]interface{}{
+	expectedEntries := []map[string]any{
 		{
 			"@level":   "trace",
 			"@message": "Sending request downstream",
@@ -57,11 +57,11 @@ func TestDownstreamResponse(t *testing.T) {
 
 	testCases := map[string]struct {
 		diagnostics diag.Diagnostics
-		expected    []map[string]interface{}
+		expected    []map[string]any
 	}{
 		"diagnostics-nil": {
 			diagnostics: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Received downstream response",
@@ -74,7 +74,7 @@ func TestDownstreamResponse(t *testing.T) {
 		},
 		"diagnostics-empty": {
 			diagnostics: diag.Diagnostics{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Received downstream response",
@@ -118,7 +118,7 @@ func TestDownstreamResponse(t *testing.T) {
 					Detail:   "test warning detail 2",
 				},
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":   "trace",
 					"@message": "Received downstream response",
@@ -208,11 +208,11 @@ func TestDownstreamResponseWithError(t *testing.T) {
 
 	testCases := map[string]struct {
 		functionError *tfprotov6.FunctionError
-		expected      []map[string]interface{}
+		expected      []map[string]any
 	}{
 		"function-error-nil": {
 			functionError: nil,
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                "trace",
 					"@message":              "Received downstream response",
@@ -223,7 +223,7 @@ func TestDownstreamResponseWithError(t *testing.T) {
 		},
 		"function-error-empty": {
 			functionError: &tfprotov6.FunctionError{},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                "trace",
 					"@message":              "Received downstream response",
@@ -236,7 +236,7 @@ func TestDownstreamResponseWithError(t *testing.T) {
 			functionError: &tfprotov6.FunctionError{
 				Text: "test function error",
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                "trace",
 					"@message":              "Received downstream response",
@@ -253,9 +253,9 @@ func TestDownstreamResponseWithError(t *testing.T) {
 		},
 		"function-error-with-argument-only": {
 			functionError: &tfprotov6.FunctionError{
-				FunctionArgument: pointer(int64(0)),
+				FunctionArgument: new(int64(0)),
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                "trace",
 					"@message":              "Received downstream response",
@@ -273,9 +273,9 @@ func TestDownstreamResponseWithError(t *testing.T) {
 		"function-error-with-argument-and-message": {
 			functionError: &tfprotov6.FunctionError{
 				Text:             "test function error",
-				FunctionArgument: pointer(int64(0)),
+				FunctionArgument: new(int64(0)),
 			},
-			expected: []map[string]interface{}{
+			expected: []map[string]any{
 				{
 					"@level":                "trace",
 					"@message":              "Received downstream response",

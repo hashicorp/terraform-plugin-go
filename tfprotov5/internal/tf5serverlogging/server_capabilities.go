@@ -12,7 +12,7 @@ import (
 
 // ServerCapabilities generates a TRACE "Announced server capabilities" log.
 func ServerCapabilities(ctx context.Context, capabilities *tfprotov5.ServerCapabilities) {
-	responseFields := map[string]interface{}{
+	responseFields := map[string]any{
 		logging.KeyServerCapabilityGetProviderSchemaOptional: false,
 		logging.KeyServerCapabilityMoveResourceState:         false,
 		logging.KeyServerCapabilityPlanDestroy:               false,

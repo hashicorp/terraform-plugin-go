@@ -104,7 +104,7 @@ func (a *AttributePath) Equal(o *AttributePath) bool {
 
 // NewErrorf returns an error associated with the value indicated by `a`. This
 // is equivalent to calling a.NewError(fmt.Errorf(f, args...)).
-func (a *AttributePath) NewErrorf(f string, args ...interface{}) error {
+func (a *AttributePath) NewErrorf(f string, args ...any) error {
 	return a.NewError(fmt.Errorf(f, args...))
 }
 
@@ -339,7 +339,7 @@ type AttributePathStepper interface {
 	// Return the attribute or element the AttributePathStep is referring
 	// to, or an error if the AttributePathStep is referring to an
 	// attribute or element that doesn't exist.
-	ApplyTerraform5AttributePathStep(AttributePathStep) (interface{}, error)
+	ApplyTerraform5AttributePathStep(AttributePathStep) (any, error)
 }
 
 // WalkAttributePath will return the Type or Value that `path` is pointing to,
@@ -350,7 +350,7 @@ type AttributePathStepper interface {
 // map[string]interface{} and []interface{} types have built-in support. Other
 // types need to use the AttributePathStepper interface to tell
 // WalkAttributePath how to traverse themselves.
-func WalkAttributePath(in interface{}, path *AttributePath) (interface{}, *AttributePath, error) {
+func WalkAttributePath(in any, path *AttributePath) (any, *AttributePath, error) {
 	if path == nil || len(path.steps) == 0 {
 		return in, path, nil
 	}
@@ -368,20 +368,20 @@ func WalkAttributePath(in interface{}, path *AttributePath) (interface{}, *Attri
 	return WalkAttributePath(next, NewAttributePathWithSteps(path.steps[1:]))
 }
 
-func builtinAttributePathStepper(in interface{}) (AttributePathStepper, bool) {
+func builtinAttributePathStepper(in any) (AttributePathStepper, bool) {
 	switch v := in.(type) {
-	case map[string]interface{}:
+	case map[string]any:
 		return mapStringInterfaceAttributePathStepper(v), true
-	case []interface{}:
+	case []any:
 		return interfaceSliceAttributePathStepper(v), true
 	default:
 		return nil, false
 	}
 }
 
-type mapStringInterfaceAttributePathStepper map[string]interface{}
+type mapStringInterfaceAttributePathStepper map[string]any
 
-func (m mapStringInterfaceAttributePathStepper) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (m mapStringInterfaceAttributePathStepper) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	attributeName, isAttributeName := step.(AttributeName)
 	elementKeyString, isElementKeyString := step.(ElementKeyString)
 	if !isAttributeName && !isElementKeyString {
@@ -401,9 +401,9 @@ func (m mapStringInterfaceAttributePathStepper) ApplyTerraform5AttributePathStep
 	return v, nil
 }
 
-type interfaceSliceAttributePathStepper []interface{}
+type interfaceSliceAttributePathStepper []any
 
-func (i interfaceSliceAttributePathStepper) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (i interfaceSliceAttributePathStepper) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	eki, isElementKeyInt := step.(ElementKeyInt)
 	if !isElementKeyInt {
 		return nil, ErrInvalidStep

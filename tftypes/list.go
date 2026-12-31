@@ -23,7 +23,7 @@ type List struct {
 // returning the Type found at that AttributePath within the List. If the
 // AttributePathStep cannot be applied to the List, an ErrInvalidStep error
 // will be returned.
-func (l List) ApplyTerraform5AttributePathStep(step AttributePathStep) (interface{}, error) {
+func (l List) ApplyTerraform5AttributePathStep(step AttributePathStep) (any, error) {
 	switch s := step.(type) {
 	case ElementKeyInt:
 		if int64(s) < 0 {
@@ -86,7 +86,7 @@ func (l List) supportedGoTypes() []string {
 	return []string{"[]tftypes.Value"}
 }
 
-func valueFromList(typ Type, in interface{}) (Value, error) {
+func valueFromList(typ Type, in any) (Value, error) {
 	switch value := in.(type) {
 	case []Value:
 		var valType Type
