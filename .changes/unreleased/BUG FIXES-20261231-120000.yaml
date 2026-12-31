@@ -1,0 +1,5 @@
+kind: BUG FIXES
+body: 'tftypes: Prevented excessive memory allocation when decoding MessagePack values with large collection length prefixes.'
+time: 2026-12-31T08:42:00-05:00
+custom:
+    Issue: "687"
