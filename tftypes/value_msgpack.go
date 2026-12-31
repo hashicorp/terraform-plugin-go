@@ -16,6 +16,11 @@ import (
 
 type msgPackUnknownType struct{}
 
+// maxInitialMsgPackAlloc caps the initial slice/map capacity pre-allocated
+// from MessagePack length prefixes so truncated/crafted payloads cannot trigger
+// an immediate OOM panic before elements are decoded.
+const maxInitialMsgPackAlloc = 1024
+
 var msgPackUnknownVal = msgPackUnknownType{}
 
 func (u msgPackUnknownType) MarshalMsgpack() ([]byte, error) {
@@ -156,7 +161,7 @@ func msgpackUnmarshalList(dec *msgpack.Decoder, typ Type, path *AttributePath) (
 		}, []Value{}), nil
 	}
 
-	vals := make([]Value, 0, length)
+	vals := make([]Value, 0, min(length, maxInitialMsgPackAlloc))
 	for i := 0; i < length; i++ {
 		innerPath := path.WithElementKeyInt(i)
 		val, err := msgpackUnmarshal(dec, typ, innerPath)
@@ -196,7 +201,7 @@ func msgpackUnmarshalSet(dec *msgpack.Decoder, typ Type, path *AttributePath) (V
 		}, []Value{}), nil
 	}
 
-	vals := make([]Value, 0, length)
+	vals := make([]Value, 0, min(length, maxInitialMsgPackAlloc))
 	for i := 0; i < length; i++ {
 		innerPath := path.WithElementKeyInt(i)
 		val, err := msgpackUnmarshal(dec, typ, innerPath)
@@ -233,7 +238,7 @@ func msgpackUnmarshalMap(dec *msgpack.Decoder, typ Type, path *AttributePath) (V
 		}, map[string]Value{}), nil
 	}
 
-	vals := make(map[string]Value, length)
+	vals := make(map[string]Value, min(length, maxInitialMsgPackAlloc))
 	for i := 0; i < length; i++ {
 		key, err := dec.DecodeString()
 		if err != nil {

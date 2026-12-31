@@ -560,3 +560,64 @@ func TestValueFromMsgPack(t *testing.T) {
 		})
 	}
 }
+
+func TestValueFromMsgPack_TruncatedLargeLength(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		data []byte
+		typ  Type
+	}{
+		"list": {
+			// array32 with length 0x7fffffff and no element bytes
+			data: []byte{0xdd, 0x7f, 0xff, 0xff, 0xff},
+			typ:  List{ElementType: String},
+		},
+		"set": {
+			// array32 with length 0x7fffffff and no element bytes
+			data: []byte{0xdd, 0x7f, 0xff, 0xff, 0xff},
+			typ:  Set{ElementType: String},
+		},
+		"map": {
+			// map32 with length 0x7fffffff and no entry bytes
+			data: []byte{0xdf, 0x7f, 0xff, 0xff, 0xff},
+			typ:  Map{ElementType: String},
+		},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := ValueFromMsgPack(test.data, test.typ)
+			if err == nil {
+				t.Fatalf("expected error for truncated %s payload, got nil", name)
+			}
+		})
+	}
+}
+
+func TestValueFromMsgPack_LargeValidCollection(t *testing.T) {
+	t.Parallel()
+
+	const count = maxInitialMsgPackAlloc + 256
+	elements := make([]Value, count)
+	for i := range elements {
+		elements[i] = NewValue(String, "x")
+	}
+
+	want := NewValue(List{ElementType: String}, elements)
+	encoded, err := want.MarshalMsgPack(List{ElementType: String}) //nolint:staticcheck
+	if err != nil {
+		t.Fatalf("unexpected marshal error: %s", err)
+	}
+
+	got, err := ValueFromMsgPack(encoded, List{ElementType: String})
+	if err != nil {
+		t.Fatalf("unexpected unmarshal error: %s", err)
+	}
+
+	if !want.Equal(got) {
+		t.Fatalf("unmarshaled large list did not match original")
+	}
+}
