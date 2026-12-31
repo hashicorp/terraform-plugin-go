@@ -19,7 +19,7 @@ import (
 // terraform-plugin-go.  Third parties should not use it, and its behavior is
 // not covered under the API compatibility guarantees. Don't use this.
 func ValueFromJSON(data []byte, typ Type) (Value, error) {
-	return jsonUnmarshal(data, typ, NewAttributePath(), ValueFromJSONOpts{})
+	return jsonUnmarshal(jsonByteDecoder(data), typ, NewAttributePath(), ValueFromJSONOpts{})
 }
 
 // ValueFromJSONOpts contains options that can be used to modify the behaviour when
@@ -36,7 +36,7 @@ type ValueFromJSONOpts struct {
 // as ignoring undefined attributes, for instance. This can occur when the JSON
 // being unmarshalled does not have a corresponding attribute in the schema.
 func ValueFromJSONWithOpts(data []byte, typ Type, opts ValueFromJSONOpts) (Value, error) {
-	return jsonUnmarshal(data, typ, NewAttributePath(), opts)
+	return jsonUnmarshal(jsonByteDecoder(data), typ, NewAttributePath(), opts)
 }
 
 func jsonByteDecoder(buf []byte) *json.Decoder {
@@ -46,9 +46,7 @@ func jsonByteDecoder(buf []byte) *json.Decoder {
 	return dec
 }
 
-func jsonUnmarshal(buf []byte, typ Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
-	dec := jsonByteDecoder(buf)
-
+func jsonUnmarshal(dec *json.Decoder, typ Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return Value{}, p.NewErrorf("error reading token: %w", err)
@@ -60,39 +58,33 @@ func jsonUnmarshal(buf []byte, typ Type, p *AttributePath, opts ValueFromJSONOpt
 
 	switch {
 	case typ.Is(String):
-		return jsonUnmarshalString(buf, typ, p)
+		return jsonUnmarshalString(tok, p)
 	case typ.Is(Number):
-		return jsonUnmarshalNumber(buf, typ, p)
+		return jsonUnmarshalNumber(tok, typ, p)
 	case typ.Is(Bool):
-		return jsonUnmarshalBool(buf, typ, p)
+		return jsonUnmarshalBool(tok, p)
 	case typ.Is(DynamicPseudoType):
-		return jsonUnmarshalDynamicPseudoType(buf, typ, p, opts)
+		return jsonUnmarshalDynamicPseudoType(dec, tok, p, opts)
 	case typ.Is(List{}):
 		//nolint:forcetypeassert // Is func above guarantees this type assertion
-		return jsonUnmarshalList(buf, typ.(List).ElementType, p, opts)
+		return jsonUnmarshalList(dec, tok, typ.(List).ElementType, p, opts)
 	case typ.Is(Set{}):
 		//nolint:forcetypeassert // Is func above guarantees this type assertion
-		return jsonUnmarshalSet(buf, typ.(Set).ElementType, p, opts)
+		return jsonUnmarshalSet(dec, tok, typ.(Set).ElementType, p, opts)
 	case typ.Is(Map{}):
 		//nolint:forcetypeassert // Is func above guarantees this type assertion
-		return jsonUnmarshalMap(buf, typ.(Map).ElementType, p, opts)
+		return jsonUnmarshalMap(dec, tok, typ.(Map).ElementType, p, opts)
 	case typ.Is(Tuple{}):
 		//nolint:forcetypeassert // Is func above guarantees this type assertion
-		return jsonUnmarshalTuple(buf, typ.(Tuple).ElementTypes, p, opts)
+		return jsonUnmarshalTuple(dec, tok, typ.(Tuple).ElementTypes, p, opts)
 	case typ.Is(Object{}):
 		//nolint:forcetypeassert // Is func above guarantees this type assertion
-		return jsonUnmarshalObject(buf, typ.(Object).AttributeTypes, p, opts)
+		return jsonUnmarshalObject(dec, tok, typ.(Object).AttributeTypes, p, opts)
 	}
 	return Value{}, p.NewErrorf("unknown type %s", typ)
 }
 
-func jsonUnmarshalString(buf []byte, _ Type, p *AttributePath) (Value, error) {
-	dec := jsonByteDecoder(buf)
-
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalString(tok json.Token, p *AttributePath) (Value, error) {
 	switch v := tok.(type) {
 	case string:
 		return NewValue(String, v), nil
@@ -107,13 +99,7 @@ func jsonUnmarshalString(buf []byte, _ Type, p *AttributePath) (Value, error) {
 	return Value{}, p.NewErrorf("unsupported type %T sent as %s", tok, String)
 }
 
-func jsonUnmarshalNumber(buf []byte, typ Type, p *AttributePath) (Value, error) {
-	dec := jsonByteDecoder(buf)
-
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalNumber(tok json.Token, typ Type, p *AttributePath) (Value, error) {
 	switch numTok := tok.(type) {
 	case json.Number:
 		f, _, err := big.ParseFloat(string(numTok), 10, 512, big.ToNearestEven)
@@ -131,12 +117,7 @@ func jsonUnmarshalNumber(buf []byte, typ Type, p *AttributePath) (Value, error) 
 	return Value{}, p.NewErrorf("unsupported type %T sent as %s", tok, Number)
 }
 
-func jsonUnmarshalBool(buf []byte, _ Type, p *AttributePath) (Value, error) {
-	dec := jsonByteDecoder(buf)
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalBool(tok json.Token, p *AttributePath) (Value, error) {
 	switch v := tok.(type) {
 	case bool:
 		return NewValue(Bool, v), nil
@@ -164,19 +145,14 @@ func jsonUnmarshalBool(buf []byte, _ Type, p *AttributePath) (Value, error) {
 	return Value{}, p.NewErrorf("unsupported type %T sent as %s", tok, Bool)
 }
 
-func jsonUnmarshalDynamicPseudoType(buf []byte, _ Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
-	dec := jsonByteDecoder(buf)
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalDynamicPseudoType(dec *json.Decoder, tok json.Token, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
 	if tok != json.Delim('{') {
 		return Value{}, p.NewErrorf("invalid JSON, expected %q, got %q", json.Delim('{'), tok)
 	}
 	var t Type
 	var valBody []byte
 	for dec.More() {
-		tok, err = dec.Token()
+		tok, err := dec.Token()
 		if err != nil {
 			return Value{}, p.NewErrorf("error reading token: %w", err)
 		}
@@ -201,7 +177,7 @@ func jsonUnmarshalDynamicPseudoType(buf []byte, _ Type, p *AttributePath, opts V
 			return Value{}, p.NewErrorf("invalid key %q in dynamically-typed value", key)
 		}
 	}
-	tok, err = dec.Token()
+	tok, err := dec.Token()
 	if err != nil {
 		return Value{}, p.NewErrorf("error reading token: %w", err)
 	}
@@ -214,16 +190,10 @@ func jsonUnmarshalDynamicPseudoType(buf []byte, _ Type, p *AttributePath, opts V
 	if valBody == nil {
 		return Value{}, p.NewErrorf("missing value in dynamically-typed value")
 	}
-	return jsonUnmarshal(valBody, t, p, opts)
+	return jsonUnmarshal(jsonByteDecoder(valBody), t, p, opts)
 }
 
-func jsonUnmarshalList(buf []byte, elementType Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
-	dec := jsonByteDecoder(buf)
-
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalList(dec *json.Decoder, tok json.Token, elementType Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
 	if tok != json.Delim('[') {
 		return Value{}, p.NewErrorf("invalid JSON, expected %q, got %q", json.Delim('['), tok)
 	}
@@ -246,19 +216,14 @@ func jsonUnmarshalList(buf []byte, elementType Type, p *AttributePath, opts Valu
 		// update the index
 		idx++
 
-		var rawVal json.RawMessage
-		err = dec.Decode(&rawVal)
-		if err != nil {
-			return Value{}, innerPath.NewErrorf("error decoding value: %w", err)
-		}
-		val, err := jsonUnmarshal(rawVal, elementType, innerPath, opts)
+		val, err := jsonUnmarshal(dec, elementType, innerPath, opts)
 		if err != nil {
 			return Value{}, err
 		}
 		vals = append(vals, val)
 	}
 
-	tok, err = dec.Token()
+	tok, err := dec.Token()
 	if err != nil {
 		return Value{}, p.NewErrorf("error reading token: %w", err)
 	}
@@ -278,13 +243,7 @@ func jsonUnmarshalList(buf []byte, elementType Type, p *AttributePath, opts Valu
 	}, vals), nil
 }
 
-func jsonUnmarshalSet(buf []byte, elementType Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
-	dec := jsonByteDecoder(buf)
-
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalSet(dec *json.Decoder, tok json.Token, elementType Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
 	if tok != json.Delim('[') {
 		return Value{}, p.NewErrorf("invalid JSON, expected %q, got %q", json.Delim('['), tok)
 	}
@@ -303,18 +262,13 @@ func jsonUnmarshalSet(buf []byte, elementType Type, p *AttributePath, opts Value
 
 	for dec.More() {
 		innerPath := p.WithElementKeyValue(NewValue(elementType, UnknownValue))
-		var rawVal json.RawMessage
-		err = dec.Decode(&rawVal)
-		if err != nil {
-			return Value{}, innerPath.NewErrorf("error decoding value: %w", err)
-		}
-		val, err := jsonUnmarshal(rawVal, elementType, innerPath, opts)
+		val, err := jsonUnmarshal(dec, elementType, innerPath, opts)
 		if err != nil {
 			return Value{}, err
 		}
 		vals = append(vals, val)
 	}
-	tok, err = dec.Token()
+	tok, err := dec.Token()
 	if err != nil {
 		return Value{}, p.NewErrorf("error reading token: %w", err)
 	}
@@ -334,44 +288,33 @@ func jsonUnmarshalSet(buf []byte, elementType Type, p *AttributePath, opts Value
 	}, vals), nil
 }
 
-func jsonUnmarshalMap(buf []byte, attrType Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
-	dec := jsonByteDecoder(buf)
-
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalMap(dec *json.Decoder, tok json.Token, attrType Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
 	if tok != json.Delim('{') {
 		return Value{}, p.NewErrorf("invalid JSON, expected %q, got %q", json.Delim('{'), tok)
 	}
 
 	vals := map[string]Value{}
 	for dec.More() {
-		innerPath := p.WithElementKeyValue(NewValue(attrType, UnknownValue))
 		tok, err := dec.Token()
 		if err != nil {
+			innerPath := p.WithElementKeyValue(NewValue(attrType, UnknownValue))
 			return Value{}, innerPath.NewErrorf("error reading token: %w", err)
 		}
 		key, ok := tok.(string)
 		if !ok {
+			innerPath := p.WithElementKeyValue(NewValue(attrType, UnknownValue))
 			return Value{}, innerPath.NewErrorf("expected map key to be a string, got %T", tok)
 		}
 
-		//fix the path value, we have an actual key now
-		innerPath = p.WithElementKeyString(key)
+		innerPath := p.WithElementKeyString(key)
 
-		var rawVal json.RawMessage
-		err = dec.Decode(&rawVal)
-		if err != nil {
-			return Value{}, innerPath.NewErrorf("error decoding value: %w", err)
-		}
-		val, err := jsonUnmarshal(rawVal, attrType, innerPath, opts)
+		val, err := jsonUnmarshal(dec, attrType, innerPath, opts)
 		if err != nil {
 			return Value{}, err
 		}
 		vals[key] = val
 	}
-	tok, err = dec.Token()
+	tok, err := dec.Token()
 	if err != nil {
 		return Value{}, p.NewErrorf("error reading token: %w", err)
 	}
@@ -384,13 +327,7 @@ func jsonUnmarshalMap(buf []byte, attrType Type, p *AttributePath, opts ValueFro
 	}, vals), nil
 }
 
-func jsonUnmarshalTuple(buf []byte, elementTypes []Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
-	dec := jsonByteDecoder(buf)
-
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalTuple(dec *json.Decoder, tok json.Token, elementTypes []Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
 	if tok != json.Delim('[') {
 		return Value{}, p.NewErrorf("invalid JSON, expected %q, got %q", json.Delim('['), tok)
 	}
@@ -405,7 +342,7 @@ func jsonUnmarshalTuple(buf []byte, elementTypes []Type, p *AttributePath, opts 
 	// while generally in Go it's undesirable to treat empty and nil slices
 	// separately, in this case we're surfacing a non-Go-in-origin
 	// distinction, so we'll allow it.
-	vals := []Value{}
+	vals := make([]Value, 0, len(elementTypes))
 
 	var idx int
 	for dec.More() {
@@ -417,19 +354,14 @@ func jsonUnmarshalTuple(buf []byte, elementTypes []Type, p *AttributePath, opts 
 		elementType := elementTypes[idx]
 		idx++
 
-		var rawVal json.RawMessage
-		err = dec.Decode(&rawVal)
-		if err != nil {
-			return Value{}, innerPath.NewErrorf("error decoding value: %w", err)
-		}
-		val, err := jsonUnmarshal(rawVal, elementType, innerPath, opts)
+		val, err := jsonUnmarshal(dec, elementType, innerPath, opts)
 		if err != nil {
 			return Value{}, err
 		}
 		vals = append(vals, val)
 	}
 
-	tok, err = dec.Token()
+	tok, err := dec.Token()
 	if err != nil {
 		return Value{}, p.NewErrorf("error reading token: %w", err)
 	}
@@ -448,18 +380,12 @@ func jsonUnmarshalTuple(buf []byte, elementTypes []Type, p *AttributePath, opts 
 
 // jsonUnmarshalObject attempts to decode JSON object structure to tftypes.Value object.
 // opts contains fields that can be used to modify the behaviour of JSON unmarshalling.
-func jsonUnmarshalObject(buf []byte, attrTypes map[string]Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
-	dec := jsonByteDecoder(buf)
-
-	tok, err := dec.Token()
-	if err != nil {
-		return Value{}, p.NewErrorf("error reading token: %w", err)
-	}
+func jsonUnmarshalObject(dec *json.Decoder, tok json.Token, attrTypes map[string]Type, p *AttributePath, opts ValueFromJSONOpts) (Value, error) {
 	if tok != json.Delim('{') {
 		return Value{}, p.NewErrorf("invalid JSON, expected %q, got %q", json.Delim('{'), tok)
 	}
 
-	vals := map[string]Value{}
+	vals := make(map[string]Value, len(attrTypes))
 	for dec.More() {
 		tok, err := dec.Token()
 		if err != nil {
@@ -481,19 +407,14 @@ func jsonUnmarshalObject(buf []byte, attrTypes map[string]Type, p *AttributePath
 			return Value{}, innerPath.NewErrorf("unsupported attribute %q", key)
 		}
 
-		var rawVal json.RawMessage
-		err = dec.Decode(&rawVal)
-		if err != nil {
-			return Value{}, innerPath.NewErrorf("error decoding value: %w", err)
-		}
-		val, err := jsonUnmarshal(rawVal, attrType, innerPath, opts)
+		val, err := jsonUnmarshal(dec, attrType, innerPath, opts)
 		if err != nil {
 			return Value{}, err
 		}
 		vals[key] = val
 	}
 
-	tok, err = dec.Token()
+	tok, err := dec.Token()
 	if err != nil {
 		return Value{}, p.NewErrorf("error reading token: %w", err)
 	}
