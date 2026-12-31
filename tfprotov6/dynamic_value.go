@@ -8,9 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	msgpack "github.com/vmihailenco/msgpack/v5"
 	"github.com/vmihailenco/msgpack/v5/msgpcode"
 )
 
@@ -71,12 +71,11 @@ func (d DynamicValue) IsNull() (bool, error) {
 	}
 
 	if d.MsgPack != nil {
-		decoder := msgpack.NewDecoder(bytes.NewReader(d.MsgPack))
-		code, err := decoder.PeekCode()
-
-		if err != nil {
-			return false, fmt.Errorf("unable to read DynamicValue MsgPack code: %w", err)
+		if len(d.MsgPack) == 0 {
+			return false, fmt.Errorf("unable to read DynamicValue MsgPack code: %w", io.EOF)
 		}
+
+		code := d.MsgPack[0]
 
 		// Extensions are considered unknown
 		if msgpcode.IsExt(code) || code != msgpcode.Nil {

@@ -1,0 +1,5 @@
+kind: ENHANCEMENTS
+body: 'tfprotov5,tfprotov6: Reduced allocations in DynamicValue.IsNull() for MessagePack values.'
+time: 2026-12-31T08:42:17-05:00
+custom:
+    Issue: "690"
