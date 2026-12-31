@@ -1,0 +1,5 @@
+kind: BUG FIXES
+body: 'tfprotov5/tf5server,tfprotov6/tf6server: Prevented goroutine and context leaks in RPC cancellation handling.'
+time: 2026-12-31T08:43:57-05:00
+custom:
+    Issue: "691"
